@@ -138,6 +138,26 @@ Per il terreno e le creste usiamo la BD ALTI\textsuperscript{\textregistered} v2
 L'IGN la distribuisce in 96 archivi compressi, uno per dipartimento.
 Dentro ogni archivio ci sono tasselli di $25 \times 25$~km, cioè $1000 \times 1000$ celle, scritti come file di testo: un'intestazione con la posizione dell'angolo e il passo, poi una quota per cella.
 Per la Francia continentale i tasselli sono 1\,856.
+Ecco l'inizio di un tassello della Savoia (\texttt{BDALTIV2\_25M\_FXX\_0925\_6525\_MNT\_LAMB93\_IGN69.asc}, solo le prime sei colonne):
+
+\begin{center}
+\small
+\begin{verbatim}
+ncols        1000
+nrows        1000
+xllcorner    924987.5
+yllcorner    6500012.5
+cellsize     25.0
+NODATA_value -99999.00
+ 540.96 543.72 547.58 548.62 551.52 555.16 ...
+ 542.54 544.90 547.97 549.45 552.23 555.97 ...
+ 543.66 546.40 548.45 550.51 553.46 557.49 ...
+\end{verbatim}
+\end{center}
+
+Le prime sei righe dicono quante colonne e righe ha la griglia, dove sta l'angolo in basso a sinistra (in metri Lambert-93), il passo e il valore usato per le celle senza dato.
+Poi viene una riga di quote per ogni riga della griglia, da nord a sud, in metri.
+Il nome del file dà l'angolo in alto a sinistra in km: $x = 925$, $y = 6525$.
 
 \paragraph{Perché e come l'abbiamo convertita.}
 Leggere i file di testo a ogni uso è lento: bisogna scompattare l'archivio e trasformare un milione di numeri scritti come testo.
