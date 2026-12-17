@@ -7,18 +7,23 @@ and its numbers are in the report.
 Status: step 2 (cleaning) done, 2026-12-17. Next: step 3 (terrain).
 
 1. **Raw data.** FFVL IGC files (186,052 paraglider flights) and their catalogue. Paragliders only, no hang gliders.
-2. **Cleaning.** As few steps as possible, only those that change a result. Keep only flights that take off in
-   mainland France and are logged at 1 Hz. Positions in absolute Lambert-93 metres (one plane for all pilots,
-   same frame as the IGN DEM).
-3. **Terrain.** Each fix gets a class (plains, hills, low mountains, high mountains); a flight gets the class
+2. **Cleaning** (done). As few steps as possible, only those that change a result. Keeps the flights that take
+   off in mainland France, of every logging rate. Positions in absolute Lambert-93 metres (one plane for all
+   pilots, same frame as the IGN DEM); GPS altitude, plus pressure altitude where the file has it; UTC start
+   time of each flight. Missing seconds stay missing.
+   - 1 Hz flights = at least 90% of the seconds logged, `(n_kept - 1) / duration_s >= 0.9`. Steps 3 to 8 use
+     these (105,847); the other flights serve only the alone test of step 8.
+3. **Terrain.** Each fix of the 1 Hz flights gets a class (plains, hills, low mountains, high mountains); a flight gets the class
    held by at least 80% of its kept fixes, else "mixed".
    - Study: two rules side by side, flight counts per class under each.
      (a) Hammond on a 200 m grid (relief and gentle-slope share in a ~10 km window);
      (b) mean altitude of the 10 km x 10 km cell: plains < 300 m, hills 300-800, low mountains 800-1500,
      high mountains >= 1500.
    - Rule used afterwards: Hammond.
-4. **Phases.** HMM in the style of Vilpellet, trained on our flights: transition, search, climb.
-5. **Motion per terrain.** MSD and alpha(tau) for all flights; the thinning of the sample at large tau;
+   - To settle first: Hammond window and thresholds; what to do with fixes outside the DEM (across the border).
+4. **Phases.** HMM in the style of Vilpellet, trained on our flights: transition, search, climb. A missing
+   second is a missing observation (emission probability 1), with no interpolation and no splitting.
+5. **Motion per terrain.** MSD and alpha(tau) for all 1 Hz flights; the thinning of the sample at large tau;
    the chained MSD* and alpha*(tau) (name to settle); alpha fitted from 500 s, one per terrain; K(tau).
    Clock: empirical survival of each phase (log-log), Hill tail exponent per phase and terrain; mean duration
    per phase; share of searches that become climbs.
