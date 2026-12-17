@@ -15,37 +15,41 @@
 \section{Dati}
 I voli sono quelli di parapendio della Coupe Fédérale de Distance (FFVL): 186\,052 tracce IGC.
 Teniamo i voli con decollo in Francia continentale: 174\,195 dopo la pulizia.
-Per moto, fasi e terreno usiamo i 119\,600 registrati a 1~Hz, con durata mediana 2.6~h e 1.29 miliardi di fix.
-Gli altri, registrati ogni 2--10~s, servono solo a sapere chi vola vicino a chi (gruppi).
+Per moto, fasi e terreno usiamo i 105\,847 registrati a 1~Hz, con durata mediana 2.7~h e 1.18 miliardi di fix.
+Anche i gruppi si formano solo fra voli a 1~Hz, perché la loro regola usa le fasi del volo.
+Gli altri voli, registrati più di rado, servono a una cosa sola: dire se un pilota ha volato da solo, cioè senza nessuno entro 10~km.
+È solo una distanza e non richiede le fasi, e un vicino con un logger lento è comunque un vicino: se li ignorassimo, chi ha volato accanto a uno di loro passerebbe per solitario.
 
 \section{Pulizia}
 \label{sec:pulizia}
 Una traccia IGC è una lista di fix: istante (ora UTC al secondo), latitudine, longitudine, un flag di validità e due quote.
-Tutte le percentuali di questa sezione sono sui 119\,609 voli con decollo in Francia continentale e registrati a 1~Hz.
+Tutte le percentuali di questa sezione sono sui 105\,847 voli con decollo in Francia continentale e registrati a 1~Hz.
 
 \begin{enumerate}
 \item \textbf{Solo voli in Francia continentale.} Il catalogo dà il dipartimento del decollo. Teniamo 01--95 senza la Corsica (20, 2A, 2B).
   Fuori restano i voli all'estero e oltremare (per esempio La Réunion).
 \item \textbf{Fix validi.} Si scartano i fix con flag V (il GPS non ha una posizione) e le righe illeggibili.
-  Capita nel $6.1\%$ dei voli.
+  Capita nel $6.6\%$ dei voli.
 \item \textbf{Tempo in avanti.} Un fix resta solo se il suo istante viene dopo quello dell'ultimo fix tenuto.
-  Toglie i fix ripetuti e i ritorni indietro dell'orologio, presenti nell'$11.6\%$ dei voli.
+  Toglie i fix ripetuti e i ritorni indietro dell'orologio, presenti nell'$8.4\%$ dei voli.
   L'istante di un fix è l'ora UTC al secondo, il tempo universale (in Francia l'ora locale è UTC+1 d'inverno e UTC+2 d'estate).
   La data è scritta una sola volta, nell'intestazione del file.
 \item \textbf{Salti del GPS.} Un fix si scarta se, per raggiungerlo dall'ultimo fix tenuto, serve una velocità sopra i 50~m/s (180~km/h, più di qualunque parapendio sul suolo).
-  Tocca il $6.3\%$ dei voli, e solo 18 perdono più del $5\%$ dei fix.
+  Tocca il $6.1\%$ dei voli, e solo 6 perdono più del $5\%$ dei fix.
 \item \textbf{Tratti a terra.} All'inizio e alla fine il logger spesso registra il pilota fermo: attesa al decollo, logger acceso dopo l'atterraggio.
   Teniamo il volo dalla prima all'ultima finestra di 20~s in cui il pilota si sposta a più di 2~m/s.
-  Tocca il $94.8\%$ dei voli, ma a metà di loro toglie meno dello $0.3\%$ della traccia.
+  Tocca il $94.7\%$ dei voli, ma a metà di loro toglie meno dello $0.3\%$ della traccia.
 \end{enumerate}
 
 Infine le posizioni passano in metri con la proiezione Lambert-93 (appendice~\ref{app:lambert}), arrotondate al metro.
-Teniamo due quote: quella GPS, sempre presente, e quella barometrica, che manca (vale zero) nel $22\%$ dei voli.
+Come quota usiamo quella GPS, perché è più accurata in termini assoluti: la barometrica dipende dalla pressione del giorno e dalla taratura del logger.
+Dove c'è, la pulizia tiene anche la quota barometrica; manca (vale zero) nel $22\%$ dei voli a 1~Hz.
 
 \paragraph{Cadenza.}
-Un volo è a 1~Hz se il passo mediano fra fix è 1~s: vale per il $68.5\%$ dei voli in Francia.
+Un volo è a 1~Hz se registra almeno il $90\%$ dei secondi fra il primo e l'ultimo fix tenuto: vale per il $60.8\%$ dei voli tenuti.
+Una regola sul passo mediano fra fix non basta. Alcuni logger registrano circa ogni 1.5~s, e con l'istante scritto al secondo intero i passi escono 1, 2, 1, 1, 2\ldots: la mediana vale 1~s anche se manca un secondo ogni tre.
 Il logger a volte salta qualche secondo. Non riempiamo questi buchi e non scartiamo i voli che li hanno.
-Buchi oltre il minuto ci sono solo nel $2.5\%$ dei voli a 1~Hz.
+Buchi oltre il minuto ci sono solo nel $1.9\%$ dei voli a 1~Hz.
 
 \begin{center}
 \begin{tabular}{lr}
@@ -55,7 +59,7 @@ voli & numero \\
 tracce IGC di parapendio & 186\,052 \\
 decollo in Francia continentale & 174\,841 \\
 tenuti dopo la pulizia & 174\,195 \\
-\quad di cui registrati a 1~Hz & 119\,600 \\
+\quad di cui registrati a 1~Hz & 105\,847 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -124,5 +128,31 @@ Dentro un volo la latitudine cambia poco e $k$ è quasi costante: tutte le dista
 Un fattore costante sposta $\mathrm{MSD}(\tau)$ di al più $0.6\%$ e lascia uguale la pendenza $\alpha$.
 
 La conversione è fatta con la libreria \texttt{pyproj}. Le coordinate sono arrotondate al metro, sotto la precisione del GPS, e sono assolute (non relative al decollo).
+
+\section{Come sono fatti i dati puliti}
+\label{app:dati}
+La pulizia scrive due tabelle (formato Parquet).
+La prima, \texttt{flights.parquet}, ha una riga per ogni file grezzo, anche per quelli scartati: quanti fix restano dopo ogni passaggio, cadenza, ora di partenza, durata e verdetto.
+La tabella~\ref{tab:flights} ne mostra quattro, uno per caso: un volo a 1~Hz, uno registrato ogni 5~s, uno fuori dalla Francia (non letto, quindi senza conteggi) e uno che non si muove mai.
+
+\begin{table}[ht]
+\centering
+\small
+\input{tables/flights_example.tex}
+\caption{Quattro righe di \texttt{flights.parquet}, una per colonna. I conteggi \texttt{n\_} sono i fix dopo ogni passaggio: righe B, fix validi, in ordine di tempo, senza salti, senza i tratti a terra. \texttt{start\_utc\_s} è l'ora UTC del primo fix tenuto, in secondi dalla mezzanotte.}
+\label{tab:flights}
+\end{table}
+
+La seconda sono i fix dei voli tenuti, una riga per fix (tabella~\ref{tab:fixes}).
+Il tempo \texttt{t} riparte da 0 in ogni volo, le posizioni \texttt{x}, \texttt{y} sono in metri Lambert-93, \texttt{z} è la quota GPS e \texttt{zb} quella barometrica.
+L'ora UTC di un fix è la data più \texttt{start\_utc\_s} più \texttt{t}.
+
+\begin{table}[ht]
+\centering
+\small
+\input{tables/fixes_example.tex}
+\caption{I primi sei fix del volo a 1~Hz della tabella~\ref{tab:flights}.}
+\label{tab:fixes}
+\end{table}
 
 \end{document}
