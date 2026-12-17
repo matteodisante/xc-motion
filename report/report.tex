@@ -14,7 +14,9 @@
 
 \section{Dati}
 I voli sono quelli di parapendio della Coupe Fédérale de Distance (FFVL): 186\,052 tracce IGC.
-Teniamo i voli con decollo in Francia continentale registrati a 1~Hz: 119\,600 dopo la pulizia, con durata mediana 2.6~h e 1.29 miliardi di fix.
+Teniamo i voli con decollo in Francia continentale: 174\,195 dopo la pulizia.
+Per moto, fasi e terreno usiamo i 119\,600 registrati a 1~Hz, con durata mediana 2.6~h e 1.29 miliardi di fix.
+Gli altri, registrati ogni 2--10~s, servono solo a sapere chi vola vicino a chi (gruppi).
 
 \section{Pulizia}
 \label{sec:pulizia}
@@ -30,19 +32,20 @@ Tutte le percentuali di questa sezione sono sui 119\,609 voli con decollo in Fra
   Toglie i fix ripetuti e i ritorni indietro dell'orologio, presenti nell'$11.6\%$ dei voli.
   L'istante di un fix è l'ora UTC al secondo, il tempo universale (in Francia l'ora locale è UTC+1 d'inverno e UTC+2 d'estate).
   La data è scritta una sola volta, nell'intestazione del file.
-\item \textbf{Solo 1~Hz.} Il volo resta se il passo mediano fra fix è 1~s. Vale per il $68.5\%$ dei voli con decollo in Francia.
-  Il logger a volte salta qualche secondo. Non riempiamo questi buchi e non scartiamo i voli che li hanno.
-  Buchi oltre il minuto ci sono solo nel $2.5\%$ dei voli.
 \item \textbf{Salti del GPS.} Un fix si scarta se, per raggiungerlo dall'ultimo fix tenuto, serve una velocità sopra i 50~m/s (180~km/h, più di qualunque parapendio sul suolo).
   Tocca il $6.3\%$ dei voli, e solo 18 perdono più del $5\%$ dei fix.
-  Undici ne perdono più di metà: 7 escono perché non si muovono più, gli altri 4 restano con un pezzo del volo.
 \item \textbf{Tratti a terra.} All'inizio e alla fine il logger spesso registra il pilota fermo: attesa al decollo, logger acceso dopo l'atterraggio.
   Teniamo il volo dalla prima all'ultima finestra di 20~s in cui il pilota si sposta a più di 2~m/s.
   Tocca il $94.8\%$ dei voli, ma a metà di loro toglie meno dello $0.3\%$ della traccia.
 \end{enumerate}
 
 Infine le posizioni passano in metri con la proiezione Lambert-93 (appendice~\ref{app:lambert}), arrotondate al metro.
-Come quota usiamo quella GPS perhcè più accurata.
+Teniamo due quote: quella GPS, sempre presente, e quella barometrica, che manca (vale zero) nel $22\%$ dei voli.
+
+\paragraph{Cadenza.}
+Un volo è a 1~Hz se il passo mediano fra fix è 1~s: vale per il $68.5\%$ dei voli in Francia.
+Il logger a volte salta qualche secondo. Non riempiamo questi buchi e non scartiamo i voli che li hanno.
+Buchi oltre il minuto ci sono solo nel $2.5\%$ dei voli a 1~Hz.
 
 \begin{center}
 \begin{tabular}{lr}
@@ -51,9 +54,8 @@ voli & numero \\
 \midrule
 tracce IGC di parapendio & 186\,052 \\
 decollo in Francia continentale & 174\,841 \\
-con almeno due fix & 174\,635 \\
-registrati a 1~Hz & 119\,609 \\
-con un tratto in volo (tenuti) & 119\,600 \\
+tenuti dopo la pulizia & 174\,195 \\
+\quad di cui registrati a 1~Hz & 119\,600 \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -81,7 +83,6 @@ Usiamo la proiezione Lambert-93 (EPSG:2154), la carta ufficiale della Francia, p
 \begin{itemize}
 \item Un solo piano per tutta la Francia continentale: le distanze euclidee valgono sia fra due istanti dello stesso volo (MSD, diffusività) sia fra due piloti diversi nello stesso istante (gruppi).
   Un piano locale attorno a ogni decollo sbaglierebbe meno sulle distanze, ma darebbe a ogni volo il suo riferimento.
-  UTM, l'altra scelta classica, divide la Francia in tre zone e un volo può passare dall'una all'altra.
 \item È conforme: conserva gli angoli, quindi le direzioni di volo sono giuste (serve per l'autocorrelazione della direzione).
 \item Il modello digitale del terreno dell'IGN, da cui ricaviamo terreno e creste, è dato in Lambert-93: un fix si guarda sulla mappa senza altre conversioni.
 \item L'errore sulle distanze è piccolo (sotto).
@@ -93,9 +94,16 @@ Srotolare è esatto, perché il cono è curvo in una sola direzione. La Terra in
 I riferimenti sono questi.
 \begin{itemize}
 \item Paralleli standard: $\varphi_1 = 49^\circ$N e $\varphi_2 = 44^\circ$N.
-\item Origine in $\varphi_0 = 46.5^\circ$N, $\lambda_0 = 3^\circ$E, con coordinate $x = 700$~km e $y = 6600$~km, così in Francia sono tutte positive.
+\item Punto centrale: $\varphi_0 = 46.5^\circ$N, $\lambda_0 = 3^\circ$E. Riceve le coordinate $x = 700$~km, $y = 6600$~km: è uno spostamento costante, che rende positive tutte le coordinate in Francia e non cambia le distanze. Il punto $(0, 0)$ della carta cade così nel golfo di Guinea ($6^\circ$S, $1.4^\circ$O), lontano dalla Francia (figura~\ref{fig:lambert}).
 \item Forma della Terra: l'ellissoide GRS80 (datum RGF93, che differisce dal WGS84 dei GPS di pochi centimetri).
 \end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/lambert.pdf}
+\caption{La Francia continentale in coordinate Lambert-93. A sinistra la carta intera, con il punto $(0, 0)$; a destra lo zoom, con il punto centrale $(\varphi_0, \lambda_0)$ e i due paralleli standard, dove le lunghezze sono esatte.}
+\label{fig:lambert}
+\end{figure}
 
 \paragraph{Errore sulle distanze.}
 Sui due paralleli standard le lunghezze sono esatte. Altrove una lunghezza vera $\ell$ diventa $k\,\ell$ sulla carta, con $k$ che dipende solo dalla latitudine.

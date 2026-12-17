@@ -26,7 +26,9 @@ Status: step 2 (cleaning) done, 2026-12-17. Next: step 3 (terrain).
    Alps vs Pyrenees alike (alpha, heading autocorrelation, fractal dimension); heading autocorrelation of
    routes vs crests.
 7. **Groups.** Grouping rule as in November, simplified (drop the glide-heading condition); time lag fixed
-   at 30 min, no null model.
+   at 30 min, no null model. Neighbours are searched among all cleaned flights in France, of every logging rate.
+   First drop duplicate tracks: two flights with the same positions at the same seconds are one track
+   (66 pairs of byte-identical tracks among the France flights, 19 of them under two different pilots).
 8. **Alone vs group, lowlands (plains + hills).** Alone = no other pilot within 10 km for the whole flight;
    group = the group time of a flight. chained MSD*, alpha*(tau), mean alpha*, K(tau), mean K, clock statistics.
 
