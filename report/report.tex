@@ -1,0 +1,120 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[italian]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,hyperref}
+
+\title{Terreno e compagnia nel moto dei parapendii}
+\author{Authors}
+\date{17 dicembre 2026}
+
+\begin{document}
+\maketitle
+
+\section{Dati}
+I voli sono quelli di parapendio della Coupe Fédérale de Distance (FFVL): 186\,052 tracce IGC.
+Teniamo i voli con decollo in Francia continentale registrati a 1~Hz: 119\,600 dopo la pulizia, con durata mediana 2.6~h e 1.29 miliardi di fix.
+
+\section{Pulizia}
+\label{sec:pulizia}
+Una traccia IGC è una lista di fix: istante (ora UTC al secondo), latitudine, longitudine, un flag di validità e due quote.
+Tutte le percentuali di questa sezione sono sui 119\,609 voli con decollo in Francia continentale e registrati a 1~Hz.
+
+\begin{enumerate}
+\item \textbf{Solo voli in Francia continentale.} Il catalogo dà il dipartimento del decollo. Teniamo 01--95 senza la Corsica (20, 2A, 2B).
+  Fuori restano i voli all'estero e oltremare (per esempio La Réunion).
+\item \textbf{Fix validi.} Si scartano i fix con flag V (il GPS non ha una posizione) e le righe illeggibili.
+  Capita nel $6.1\%$ dei voli.
+\item \textbf{Tempo in avanti.} Un fix resta solo se il suo istante viene dopo quello dell'ultimo fix tenuto.
+  Toglie i fix ripetuti e i ritorni indietro dell'orologio, presenti nell'$11.6\%$ dei voli.
+  L'istante di un fix è l'ora UTC al secondo, il tempo universale (in Francia l'ora locale è UTC+1 d'inverno e UTC+2 d'estate).
+  La data è scritta una sola volta, nell'intestazione del file.
+\item \textbf{Solo 1~Hz.} Il volo resta se il passo mediano fra fix è 1~s. Vale per il $68.5\%$ dei voli con decollo in Francia.
+  Il logger a volte salta qualche secondo. Non riempiamo questi buchi e non scartiamo i voli che li hanno.
+  Buchi oltre il minuto ci sono solo nel $2.5\%$ dei voli.
+\item \textbf{Salti del GPS.} Un fix si scarta se, per raggiungerlo dall'ultimo fix tenuto, serve una velocità sopra i 50~m/s (180~km/h, più di qualunque parapendio sul suolo).
+  Tocca il $6.3\%$ dei voli, e solo 18 perdono più del $5\%$ dei fix.
+  Undici ne perdono più di metà: 7 escono perché non si muovono più, gli altri 4 restano con un pezzo del volo.
+\item \textbf{Tratti a terra.} All'inizio e alla fine il logger spesso registra il pilota fermo: attesa al decollo, logger acceso dopo l'atterraggio.
+  Teniamo il volo dalla prima all'ultima finestra di 20~s in cui il pilota si sposta a più di 2~m/s.
+  Tocca il $94.8\%$ dei voli, ma a metà di loro toglie meno dello $0.3\%$ della traccia.
+\end{enumerate}
+
+Infine le posizioni passano in metri con la proiezione Lambert-93 (appendice~\ref{app:lambert}), arrotondate al metro.
+Come quota usiamo quella GPS perhcè più accurata.
+
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+voli & numero \\
+\midrule
+tracce IGC di parapendio & 186\,052 \\
+decollo in Francia continentale & 174\,841 \\
+con almeno due fix & 174\,635 \\
+registrati a 1~Hz & 119\,609 \\
+con un tratto in volo (tenuti) & 119\,600 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Il codice è \texttt{clean/clean.py}, e ogni passaggio ha un test in \texttt{clean/test\_clean.py}.
+
+\section{Terreno}
+\section{Fasi del volo}
+\section{Moto e terreno}
+\section{Creste}
+\section{Gruppi}
+\section{Da soli e in gruppo in pianura}
+
+\appendix
+\section{Dalle coordinate GPS ai metri}
+\label{app:lambert}
+Il logger scrive latitudine $\varphi$ e longitudine $\lambda$ in gradi, su una Terra curva.
+Ci servono invece punti $(x, y)$ in metri su un piano, perché lì la distanza fra due punti è quella di Pitagora:
+\[
+d = \sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2}.
+\]
+
+\paragraph{Perché Lambert-93.}
+Usiamo la proiezione Lambert-93 (EPSG:2154), la carta ufficiale della Francia, per quattro motivi.
+\begin{itemize}
+\item Un solo piano per tutta la Francia continentale: le distanze euclidee valgono sia fra due istanti dello stesso volo (MSD, diffusività) sia fra due piloti diversi nello stesso istante (gruppi).
+  Un piano locale attorno a ogni decollo sbaglierebbe meno sulle distanze, ma darebbe a ogni volo il suo riferimento.
+  UTM, l'altra scelta classica, divide la Francia in tre zone e un volo può passare dall'una all'altra.
+\item È conforme: conserva gli angoli, quindi le direzioni di volo sono giuste (serve per l'autocorrelazione della direzione).
+\item Il modello digitale del terreno dell'IGN, da cui ricaviamo terreno e creste, è dato in Lambert-93: un fix si guarda sulla mappa senza altre conversioni.
+\item L'errore sulle distanze è piccolo (sotto).
+\end{itemize}
+
+\paragraph{Come funziona.}
+Un cono taglia la Terra lungo due paralleli. Ogni punto della Terra viene portato sul cono, poi il cono viene tagliato lungo una generatrice e srotolato sul piano.
+Srotolare è esatto, perché il cono è curvo in una sola direzione. La Terra invece è curva in due, ed è nel passo dalla Terra al cono che nascono le deformazioni.
+I riferimenti sono questi.
+\begin{itemize}
+\item Paralleli standard: $\varphi_1 = 49^\circ$N e $\varphi_2 = 44^\circ$N.
+\item Origine in $\varphi_0 = 46.5^\circ$N, $\lambda_0 = 3^\circ$E, con coordinate $x = 700$~km e $y = 6600$~km, così in Francia sono tutte positive.
+\item Forma della Terra: l'ellissoide GRS80 (datum RGF93, che differisce dal WGS84 dei GPS di pochi centimetri).
+\end{itemize}
+
+\paragraph{Errore sulle distanze.}
+Sui due paralleli standard le lunghezze sono esatte. Altrove una lunghezza vera $\ell$ diventa $k\,\ell$ sulla carta, con $k$ che dipende solo dalla latitudine.
+Fra i due paralleli il cono passa dentro la Terra e accorcia, fuori passa fuori e allunga:
+
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+latitudine & $42.5^\circ$ & $44^\circ$ & $46.5^\circ$ & $49^\circ$ & $51^\circ$ \\
+\midrule
+$k-1$ (m per km) & $+1.5$ & $0$ & $-1.0$ & $0$ & $+2.3$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In Francia continentale l'errore è quindi al massimo $0.3\%$.
+Dentro un volo la latitudine cambia poco e $k$ è quasi costante: tutte le distanze sono scalate dello stesso fattore.
+Un fattore costante sposta $\mathrm{MSD}(\tau)$ di al più $0.6\%$ e lascia uguale la pendenza $\alpha$.
+
+La conversione è fatta con la libreria \texttt{pyproj}. Le coordinate sono arrotondate al metro, sotto la precisione del GPS, e sono assolute (non relative al decollo).
+
+\end{document}
