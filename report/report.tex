@@ -46,8 +46,8 @@ Come quota usiamo quella GPS, perché è più accurata in termini assoluti: la b
 Dove c'è, la pulizia tiene anche la quota barometrica; manca (vale zero) nel $22\%$ dei voli a 1~Hz.
 
 \paragraph{Cadenza.}
-Un volo è a 1~Hz se registra almeno il $90\%$ dei secondi fra il primo e l'ultimo fix tenuto: vale per il $60.8\%$ dei voli tenuti.
-Una regola sul passo mediano fra fix non basta. Alcuni logger registrano circa ogni 1.5~s, e con l'istante scritto al secondo intero i passi escono 1, 2, 1, 1, 2\ldots: la mediana vale 1~s anche se manca un secondo ogni tre.
+Diciamo che un volo è registrato a 1~Hz, cioè con un fix al secondo, se ha un fix in almeno il $90\%$ dei secondi fra il primo e l'ultimo fix tenuto.
+Vale per il $60.8\%$ dei voli tenuti.
 Il logger a volte salta qualche secondo. Non riempiamo questi buchi e non scartiamo i voli che li hanno.
 Buchi oltre il minuto ci sono solo nel $1.9\%$ dei voli a 1~Hz.
 
