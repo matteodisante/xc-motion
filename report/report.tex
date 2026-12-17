@@ -129,6 +129,26 @@ Un fattore costante sposta $\mathrm{MSD}(\tau)$ di al più $0.6\%$ e lascia ugua
 
 La conversione è fatta con la libreria \texttt{pyproj}. Le coordinate sono arrotondate al metro, sotto la precisione del GPS, e sono assolute (non relative al decollo).
 
+\section{Il modello del terreno}
+\label{app:dem}
+Per il terreno e le creste usiamo la BD ALTI\textsuperscript{\textregistered} v2 dell'IGN, l'istituto geografico francese (licenza aperta).
+È una griglia di quote del suolo nudo, senza edifici né alberi, con una cella ogni 25~m, già in Lambert-93.
+
+\paragraph{Come è fornita.}
+L'IGN la distribuisce in 96 archivi compressi, uno per dipartimento.
+Dentro ogni archivio ci sono tasselli di $25 \times 25$~km, cioè $1000 \times 1000$ celle, scritti come file di testo: un'intestazione con la posizione dell'angolo e il passo, poi una quota per cella.
+Per la Francia continentale i tasselli sono 1\,856.
+
+\paragraph{Perché e come l'abbiamo convertita.}
+Leggere i file di testo a ogni uso è lento: bisogna scompattare l'archivio e trasformare un milione di numeri scritti come testo.
+Per questo ogni tassello è stato riscritto una volta in GeoTIFF, un formato binario e compresso che contiene anche la proiezione e la posizione e si legge in un attimo.
+La conversione non cambia i valori: su 12 tasselli presi a caso, confrontati cella per cella con l'originale, celle mancanti e posizione coincidono e le quote differiscono al più di $10^{-4}$~m.
+
+\paragraph{Valori anomali.}
+Alcune griglie IGN contengono quote sbagliate non marcate come mancanti.
+In 41 tasselli ci sono celle sotto i $-20$~m, fino a $-1277$~m in un tassello dei Pirenei: le trattiamo come mancanti.
+La quota più alta è 4\,778~m, nel tassello del Monte Bianco (la cima è a 4\,808~m, ma una cella di 25~m dà una quota media).
+
 \section{Come sono fatti i dati puliti}
 \label{app:dati}
 La pulizia scrive due tabelle (formato Parquet).
