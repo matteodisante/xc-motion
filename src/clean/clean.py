@@ -29,7 +29,7 @@ Output in /Volumes/SSD_DATA/xc-motion/clean/:
                             midnight UTC of the first kept fix; date from the file name).
   fixes_abroad/, flights_abroad.parquet  the same for the flights that take off outside mainland France
 
-Run: uv run python clean/clean.py --workers 8 > /Volumes/SSD_DATA/xc-motion/clean/run.log 2>&1
+Run: uv run python -m src.clean.clean --workers 8 > /Volumes/SSD_DATA/xc-motion/clean/run.log 2>&1
      (--only abroad or --only france for one of the two sets)
 """
 import argparse

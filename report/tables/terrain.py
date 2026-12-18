@@ -8,8 +8,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from clean.clean import study_flights
-from terrain.terrain import MIN_SHARE
+from src.clean.clean import study_flights
+from src.terrain.terrain import MIN_SHARE
 
 HERE = Path(__file__).parent
 DATA = Path("/Volumes/SSD_DATA/xc-motion")

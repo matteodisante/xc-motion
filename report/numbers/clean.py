@@ -1,5 +1,5 @@
 """Numbers of the sections Dati and Pulizia and of the Lambert-93 appendix, written to clean.tex as LaTeX
-commands. The thresholds are the constants of clean/clean.py, the rest is computed from the cleaned data.
+commands. The thresholds are the constants of src/clean/clean.py, the rest is computed from the cleaned data.
 
 Run from the repository folder: uv run python -m report.numbers.clean   (a few seconds)
 """
@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 from pyproj import Proj
 
-from clean.clean import GROUND_SPEED, GROUND_WINDOW, MAX_GAP, MAX_SPEED, ONE_HZ, OUT, study_flights
+from src.clean.clean import GROUND_SPEED, GROUND_WINDOW, MAX_GAP, MAX_SPEED, ONE_HZ, OUT, study_flights
 
 JUMP_LOSS = 0.05  # a flight loses many fixes to the jumps if it loses more than this share
 LATITUDES = [42.5, 44, 46.5, 49, 51]  # deg, columns of the table of the Lambert-93 scale

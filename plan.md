@@ -14,7 +14,7 @@ Status: step 3 (terrain) done, 2026-12-18. Next: step 4 (phases).
    - Order: mainland France (from the catalogue), then the rules on the fixes, then the rules on the flights, which judge
      the cleaned track.
    - Flights to study = logged at 1 Hz (at least 90% of the seconds, `(n_kept - 1) / duration_s >= 0.9`) and no gap longer
-     than 60 s between two kept fixes: 104,547, picked by `study_flights()` in `clean/clean.py`. Steps 3 to 8 use these.
+     than 60 s between two kept fixes: 104,547, picked by `study_flights()` in `src/clean/clean.py`. Steps 3 to 8 use these.
    - The other cleaned flights stay in the data and serve only as possible neighbours in the alone test of step 8. For the
      same reason the flights that take off outside mainland France are cleaned too, in files of their own.
 3. **Terrain** (done). Every 25 m cell of the IGN elevation model gets a class from the mean elevation of the 10 km x 10 km
@@ -46,6 +46,7 @@ Status: step 3 (terrain) done, 2026-12-18. Next: step 4 (phases).
 ## Rules
 
 - Simplest route that works. A step or a check stays only if a result depends on it.
+- Code of the steps in `src/<step>/`, their tests in `tests/<step>/`. Run from the repository folder, as `uv run python -m src.<step>.<file>`.
 - Code written here from scratch; nothing copied from xc-lab or xc-dynamics.
 - Cite only the papers we take something concrete from (now: Vilpellet; Hill 1975; Hernandez-Aguayo et al. 2026, arXiv:2608.00241).
 - Data: raw read-only; everything we produce goes to `/Volumes/SSD_DATA/xc-motion/`, one folder per step.

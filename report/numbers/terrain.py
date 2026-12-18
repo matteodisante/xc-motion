@@ -1,5 +1,5 @@
 """Numbers of the section Terreno, written to terrain.tex as LaTeX commands. The thresholds are the constants of
-terrain/terrain.py, the rest comes from its output; the counts of the cells are the ones printed in its run.log.
+src/terrain/terrain.py, the rest comes from its output; the counts of the cells are the ones printed in its run.log.
 
 Run from the repository folder: uv run python -m report.numbers.terrain
 """
@@ -9,10 +9,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from clean.clean import OUT as CLEAN
-from clean.clean import study_flights
+from src.clean.clean import OUT as CLEAN
+from src.clean.clean import study_flights
 from report.numbers.clean import count
-from terrain.terrain import CELL, CLASSES, HALF, MIN_SHARE, OUT, THRESHOLDS
+from src.terrain.terrain import CELL, CLASSES, HALF, MIN_SHARE, OUT, THRESHOLDS
 
 
 def main():

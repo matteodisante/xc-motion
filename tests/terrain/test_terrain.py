@@ -1,6 +1,6 @@
 import numpy as np
 
-from terrain.terrain import X0, Y0, classify, flight_class, look_up
+from src.terrain.terrain import X0, Y0, classify, flight_class, look_up
 
 
 def test_classify_uses_the_thresholds():

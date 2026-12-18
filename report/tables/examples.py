@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 import pyarrow.parquet as pq
 
-from clean.clean import ONE_HZ
+from src.clean.clean import ONE_HZ
 
 CLEAN = Path("/Volumes/SSD_DATA/xc-motion/clean")
 HERE = Path(__file__).parent

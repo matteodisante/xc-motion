@@ -3,7 +3,7 @@ whose clean version is known."""
 import numpy as np
 import pandas as pd
 
-from clean.clean import clean_flight, cut_ground, drop_jumps, in_france, order_time, read_b, study_flights
+from src.clean.clean import clean_flight, cut_ground, drop_jumps, in_france, order_time, read_b, study_flights
 
 
 def b_record(t, lon, z, zb=0, flag="A"):

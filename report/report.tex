@@ -100,7 +100,7 @@ possibili vicini: ogni volo con una traccia utile, anche estero & \cleanNeighbou
 \label{tab:pulizia}
 \end{table}
 
-Il codice è \texttt{clean/clean.py}, e ogni regola ha un test in \texttt{clean/test\_clean.py}.
+Il codice è \texttt{src/clean/clean.py}, e ogni regola ha un test in \texttt{tests/clean/test\_clean.py}.
 
 \section{Terreno}
 Dividiamo il terreno in quattro classi secondo la quota, con le soglie di Hernández-Aguayo, Cristelli e Benzaquen (arXiv:2608.00241, eq.~1).
@@ -155,7 +155,7 @@ Una soglia più bassa lascia meno voli misti, ma le classi diventano meno pulite
 
 Il lato del quadrato è una scelta nostra. Su un campione di 17\,414 voli, di ogni cadenza, i misti sono il $52\%$ con 5~km, il $46\%$ con 10~km e il $33\%$ con 20~km; i voli che passano da una classe a un'altra, senza contare i misti, sono al più l'$1.6\%$.
 
-Il codice è \texttt{terrain/terrain.py}, con i test in \texttt{terrain/test\_terrain.py}.
+Il codice è \texttt{src/terrain/terrain.py}, con i test in \texttt{tests/terrain/test\_terrain.py}.
 
 \section{Fasi del volo}
 \section{Moto e terreno}

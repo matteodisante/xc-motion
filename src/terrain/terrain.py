@@ -16,7 +16,7 @@ Output in /Volumes/SSD_DATA/xc-motion/terrain/:
                    [i, j] is centred on x = X0 + 25 j, y = Y0 - 25 i (Lambert-93 metres)
   flights.parquet  one row per cleaned flight: flight_id, number of fixes in each class, terrain
 
-Run: uv run python terrain/terrain.py --workers 8 > /Volumes/SSD_DATA/xc-motion/terrain/run.log 2>&1
+Run: uv run python -m src.terrain.terrain --workers 8 > /Volumes/SSD_DATA/xc-motion/terrain/run.log 2>&1
 """
 import argparse
 from multiprocessing import Pool
