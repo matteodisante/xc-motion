@@ -1,33 +1,36 @@
-"""Clean the raw IGC files of the flights that take off in mainland France.
+"""Clean the raw IGC files of the paraglider flights.
 
-Only flights that take off in mainland France: the catalogue column `dept` is the take-off department
+First the flights that take off in mainland France: the catalogue column `dept` is the take-off department
 (a country name or 974 abroad) and we keep 01 to 95 without Corsica (20, 2A, 2B).
 
-For each flight, in this order:
+Then, in each flight, the fixes, in this order:
   1. read the B records; drop invalid fixes (flag V) and malformed lines;
   2. time in seconds (UTC time of day); drop every fix not later than the last kept one;
-  3. drop GPS jumps: a fix more than 50 m/s away from the last kept fix;
-  4. cut the ground at both ends: keep from the first to the last 20-s window that moves faster than 2 m/s;
-  5. positions in Lambert-93 metres (x, y); altitude from GPS (z) and from pressure (zb, empty when the file
-     has no pressure altitude).
+  3. positions in Lambert-93 metres (x, y), needed by the next two steps; altitude from GPS (z) and from
+     pressure (zb, empty when the file has no pressure altitude);
+  4. drop GPS jumps: a fix more than 50 m/s away from the last kept fix;
+  5. cut the ground at both ends: keep from the first to the last 20-s window that moves faster than 2 m/s.
+Missing seconds stay missing.
 
-Missing seconds stay missing: there is no gap rule.
+Last, the flights to study (motion, phases, terrain, groups), judged on their cleaned fixes: logged at 1 Hz and
+with no gap longer than 60 s. They are not a separate file: study_flights() picks them from flights.parquet.
 
-Flights of every logging rate are kept: the motion analyses select the flights logged at 1 Hz
-(median_dt == 1 in flights.parquet), while all flights count when we ask who flies near whom (groups).
-The counts in flights.parquet let the report give each defect as a share of the flights that take off in
-mainland France and are logged at 1 Hz.
+The other cleaned flights only count as possible neighbours, when we ask whether a pilot flew alone. For this
+the flights that take off outside mainland France are cleaned too, with the same steps, into files of their own.
 
 Output in /Volumes/SSD_DATA/xc-motion/clean/:
   fixes/part-NNNNN.parquet  flight_id, t (s from the first kept fix), x, y (m, absolute Lambert-93),
                             z (GPS altitude, m), zb (pressure altitude, m, NaN when the file has none)
   flights.parquet           one row per raw file: flight_id, season, n_b (B records), n_valid, n_ordered,
-                            median_dt, max_gap, n_no_jumps, n_kept, date, start_utc_s, duration_s,
-                            baro_zero, verdict (counts are missing past the filter a file fails).
+                            median_dt, n_no_jumps, n_kept, max_gap (longest time between two kept fixes, s),
+                            date, start_utc_s, duration_s, baro_zero, verdict (counts are missing past the
+                            filter a file fails).
                             The UTC time of a fix is date + start_utc_s + t (start_utc_s = seconds from
                             midnight UTC of the first kept fix; date from the file name).
+  fixes_abroad/, flights_abroad.parquet  the same for the flights that take off outside mainland France
 
 Run: uv run python clean/clean.py --workers 8 > /Volumes/SSD_DATA/xc-motion/clean/run.log 2>&1
+     (--only abroad or --only france for one of the two sets)
 """
 import argparse
 import math
@@ -47,6 +50,8 @@ OUT = Path("/Volumes/SSD_DATA/xc-motion/clean")
 MAX_SPEED = 50.0  # m/s, faster than any paraglider over the ground
 GROUND_WINDOW = 20  # s
 GROUND_SPEED = 2.0  # m/s
+ONE_HZ = 0.9  # a flight is logged at 1 Hz if it has at least this share of its seconds
+MAX_GAP = 60  # s, longest gap between two kept fixes in a flight to study
 CHUNK = 500  # flights per output file
 
 TO_L93 = Transformer.from_crs("EPSG:4326", "EPSG:2154", always_xy=True)
@@ -100,7 +105,8 @@ def read_b(path):
 def order_time(t):
     """Step 2: the indices of the fixes later than the last kept one.
 
-    Times are UTC time of day; no flight in France crosses midnight UTC (1 or 2 a.m. local time)."""
+    Times are UTC time of day; no flight in France crosses midnight UTC (1 or 2 a.m. local time).
+    Far abroad some do and lose their end, but they are never near a flight in France."""
     keep = []
     last = -1.0
     for i in range(len(t)):
@@ -111,7 +117,7 @@ def order_time(t):
 
 
 def drop_jumps(t, x, y):
-    """Step 3: indices of the fixes reachable from the last kept fix at most at MAX_SPEED."""
+    """Step 4: indices of the fixes reachable from the last kept fix at most at MAX_SPEED."""
     keep = [0]
     for i in range(1, len(t)):
         j = keep[-1]
@@ -121,7 +127,7 @@ def drop_jumps(t, x, y):
 
 
 def cut_ground(t, x, y):
-    """Step 4: first and last index (included) of the flying part, or None if it never moves."""
+    """Step 5: first and last index (included) of the flying part, or None if it never moves."""
     first = None
     last = None
     j = 0
@@ -156,7 +162,6 @@ def clean_flight(path):
         return None, row
     dt = np.diff(t)
     row["median_dt"] = float(np.median(dt))
-    row["max_gap"] = float(dt.max())
     x, y = TO_L93.transform(lon, lat)
     k = drop_jumps(t, x, y)
     t, x, y, z, zb = t[k], x[k], y[k], z[k], zb[k]
@@ -168,6 +173,7 @@ def clean_flight(path):
     a, b = ends
     t, x, y, z, zb = t[a:b + 1], x[a:b + 1], y[a:b + 1], z[a:b + 1], zb[a:b + 1]
     row["n_kept"] = len(t)
+    row["max_gap"] = float(np.diff(t).max())
     row["date"] = path.stem.split("_")[0]
     row["start_utc_s"] = int(t[0])
     row["duration_s"] = float(t[-1] - t[0])
@@ -185,7 +191,7 @@ def clean_flight(path):
 
 def clean_chunk(job):
     """Clean a list of files and write the fixes of the kept ones to one parquet file; return the rows."""
-    number, paths = job
+    out, paths = job
     parts = []
     rows = []
     for p in paths:
@@ -195,37 +201,57 @@ def clean_chunk(job):
             parts.append(fixes)
     if parts:
         table = pa.table({c: np.concatenate([f[c] for f in parts]) for c in parts[0]})
-        pq.write_table(table, OUT / "fixes" / f"part-{number:05d}.parquet", compression="zstd")
+        pq.write_table(table, out, compression="zstd")
+    return rows
+
+
+def study_flights(flights):
+    """The rows of flights.parquet to study: kept, logged at 1 Hz, no gap longer than MAX_GAP."""
+    one_hz = (flights["n_kept"] - 1) / flights["duration_s"] >= ONE_HZ
+    return flights[(flights["verdict"] == "kept") & one_hz & (flights["max_gap"] <= MAX_GAP)]
+
+
+def clean_files(paths, folder, workers):
+    """Clean many files, write their fixes in a folder, and return one row per file."""
+    folder.mkdir(parents=True, exist_ok=True)
+    jobs = [(folder / f"part-{i // CHUNK:05d}.parquet", paths[i:i + CHUNK]) for i in range(0, len(paths), CHUNK)]
+    rows = []
+    with Pool(workers) as pool:
+        for done, part in enumerate(pool.imap_unordered(clean_chunk, jobs), 1):
+            rows.extend(part)
+            if done % 20 == 0:
+                print(f"{done}/{len(jobs)} chunks", flush=True)
     return rows
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=8)
-    ap.add_argument("--limit", type=int, default=0, help="only the first N files (for a test run)")
+    ap.add_argument("--only", choices=["france", "abroad"])
+    ap.add_argument("--limit", type=int, default=0, help="only the first N files of each set (for a test run)")
     args = ap.parse_args()
     catalog = pd.read_csv(CATALOG, usecols=["flight_id", "dept"], dtype={"dept": str})
-    france = set(catalog.loc[catalog["dept"].map(in_france), "flight_id"])
-    paths = []
-    rows = []
+    ids = set(catalog.loc[catalog["dept"].map(in_france), "flight_id"])
+    france = []
+    abroad = []
     for p in sorted(RAW.rglob("*.igc")):
-        flight_id = int(p.stem.split("_")[-1])
-        if flight_id in france:
-            paths.append(p)
+        if int(p.stem.split("_")[-1]) in ids:
+            france.append(p)
         else:
-            rows.append({"flight_id": flight_id, "season": p.parent.name, "verdict": "outside France"})
+            abroad.append(p)
     if args.limit:
-        paths = paths[: args.limit]
-    (OUT / "fixes").mkdir(parents=True, exist_ok=True)
-    jobs = [(i // CHUNK, paths[i:i + CHUNK]) for i in range(0, len(paths), CHUNK)]
-    with Pool(args.workers) as pool:
-        for done, part in enumerate(pool.imap_unordered(clean_chunk, jobs), 1):
-            rows.extend(part)
-            if done % 20 == 0:
-                print(f"{done}/{len(jobs)} chunks", flush=True)
-    flights = pd.DataFrame(rows)
-    flights.to_parquet(OUT / "flights.parquet")
-    print(flights["verdict"].value_counts().to_string())
+        france, abroad = france[: args.limit], abroad[: args.limit]
+    if args.only != "abroad":
+        rows = clean_files(france, OUT / "fixes", args.workers)
+        for p in abroad:
+            rows.append({"flight_id": int(p.stem.split("_")[-1]), "season": p.parent.name, "verdict": "outside France"})
+        flights = pd.DataFrame(rows)
+        flights.to_parquet(OUT / "flights.parquet")
+        print(flights["verdict"].value_counts().to_string())
+    if args.only != "france":
+        flights = pd.DataFrame(clean_files(abroad, OUT / "fixes_abroad", args.workers))
+        flights.to_parquet(OUT / "flights_abroad.parquet")
+        print("abroad\n" + flights["verdict"].value_counts().to_string())
 
 
 if __name__ == "__main__":
