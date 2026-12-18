@@ -84,19 +84,21 @@ I buchi più corti restano come sono: non li riempiamo.
 
 \begin{table}[ht]
 \centering
-\begin{tabular}{lr}
+\begin{tabular}{lrrr}
 \toprule
-voli & numero \\
+ & & \multicolumn{2}{c}{durata (h)} \\
+\cmidrule(l){3-4}
+voli & numero & mediana & 10--90\% \\
 \midrule
-tracce IGC di parapendio & \cleanRaw \\
-con decollo in Francia continentale (regola 1) & \cleanFrance \\
-con una traccia utile dopo la pulizia dei fix (regole 2--6) & \cleanKept \\
-a 1~Hz e senza buchi oltre \cleanMaxGap~s (regole 7--8) & \textbf{\cleanStudy} \\
+tracce IGC di parapendio & \cleanRaw & \cleanRawDuration \\
+con decollo in Francia continentale (regola 1) & \cleanFrance & \cleanFranceDuration \\
+con una traccia utile dopo la pulizia dei fix (regole 2--6) & \cleanKept & \cleanKeptDuration \\
+a 1~Hz e senza buchi oltre \cleanMaxGap~s (regole 7--8) & \textbf{\cleanStudy} & \cleanStudyDuration \\
 \midrule
-possibili vicini: ogni volo con una traccia utile, anche estero & \cleanNeighbours \\
+possibili vicini: ogni volo con una traccia utile, anche estero & \cleanNeighbours & \cleanNeighboursDuration \\
 \bottomrule
 \end{tabular}
-\caption{Quanti voli restano dopo ogni parte della pulizia. Nelle prime quattro righe, ogni riga conta i voli della riga sopra che rispettano anche le regole indicate. In grassetto i voli che superano la pulizia, cioè quelli che studiamo: decollo in Francia continentale, almeno il $\cleanOneHzShare\%$ dei secondi registrati e mai più di \cleanMaxGap~s fra due fix tenuti. L'ultima riga è un insieme a parte: i voli con cui confrontiamo ognuno di questi per dire se il pilota ha volato da solo. Sono i \cleanKept{} della terza riga più \cleanAbroad{} con decollo altrove, puliti allo stesso modo.}
+\caption{Quanti voli restano dopo ogni parte della pulizia e la loro durata. Nelle prime due righe la durata è quella della traccia grezza, dal primo all'ultimo fix; nelle altre è quella della traccia pulita. Nelle prime quattro righe, ogni riga conta i voli della riga sopra che rispettano anche le regole indicate. In grassetto i voli che superano la pulizia, cioè quelli che studiamo: decollo in Francia continentale, almeno il $\cleanOneHzShare\%$ dei secondi registrati e mai più di \cleanMaxGap~s fra due fix tenuti. L'ultima riga è un insieme a parte: i voli con cui confrontiamo ognuno di questi per dire se il pilota ha volato da solo. Sono i \cleanKept{} della terza riga più \cleanAbroad{} con decollo altrove, puliti allo stesso modo.}
 \label{tab:pulizia}
 \end{table}
 

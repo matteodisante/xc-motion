@@ -22,12 +22,20 @@ def percent(mask):
     return f"{100 * mask.mean():.1f}"
 
 
+def hours(seconds):
+    """Two cells of the table of the cleaning: median duration, and its 10% and 90% quantiles, in hours."""
+    low, median, high = (seconds.dropna() / 3600).quantile([0.1, 0.5, 0.9])
+    return f"{median:.2f} & {low:.2f}--{high:.2f}"
+
+
 def main():
     flights = pd.read_parquet(OUT / "flights.parquet")
+    flights = flights.merge(pd.read_parquet(OUT / "raw_duration.parquet"), on="flight_id", how="left")
     kept = flights[flights["verdict"] == "kept"]
     hz = kept[(kept["n_kept"] - 1) / kept["duration_s"] >= ONE_HZ]
     study = study_flights(flights)
     abroad = pd.read_parquet(OUT / "flights_abroad.parquet")
+    abroad = abroad[abroad["verdict"] == "kept"]
     ground = 1 - study["n_kept"] / study["n_no_jumps"]
     scale = [1000 * (Proj("EPSG:2154").get_factors(3, lat).parallel_scale - 1) for lat in LATITUDES]
 
@@ -51,8 +59,14 @@ def main():
         "Study": count(len(study)),
         "StudyHours": f"{study['duration_s'].median() / 3600:.1f}",
         "StudyFixes": f"{study['n_kept'].sum() / 1e9:.2f}",  # billions
-        "Abroad": count((abroad["verdict"] == "kept").sum()),
-        "Neighbours": count(len(kept) + (abroad["verdict"] == "kept").sum()),  # possible neighbours, alone test
+        "Abroad": count(len(abroad)),
+        "Neighbours": count(len(kept) + len(abroad)),  # possible neighbours, alone test
+        # durations, one per row of the table: of the raw track in the first two, of the cleaned one in the others
+        "RawDuration": hours(flights["raw_duration_s"]),
+        "FranceDuration": hours(flights.loc[flights["verdict"] != "outside France", "raw_duration_s"]),
+        "KeptDuration": hours(kept["duration_s"]),
+        "StudyDuration": hours(study["duration_s"]),
+        "NeighboursDuration": hours(pd.concat([kept["duration_s"], abroad["duration_s"]])),
         # what each step removes, % of the flights to study
         "InvalidPct": percent(study["n_valid"] < study["n_b"]),
         "TimePct": percent(study["n_ordered"] < study["n_valid"]),
