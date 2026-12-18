@@ -2,7 +2,16 @@
 name = "xc-motion"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["numpy", "pandas", "pyarrow", "pyproj", "matplotlib", "pytest"]
+dependencies = [
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "pyproj",
+    "matplotlib",
+    "pytest",
+    "rasterio>=1.4.4",
+    "scipy>=1.17.1",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
