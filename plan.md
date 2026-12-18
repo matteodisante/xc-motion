@@ -21,8 +21,10 @@ Status: step 3 (terrain) done, 2026-12-18. Next: step 4 (phases).
    square centred on it, with the thresholds of Hernandez-Aguayo et al. 2026 (Eq. 1): plains < 300 m, hills 300-800,
    low mountains 800-1500, high mountains >= 1500. The mean uses the cells with an
    elevation; a cell has no class if they are less than half of its square. A fix gets the class of its cell;
-   a flight gets the class held by at least 80% of its kept fixes, else "mixed".
-4. **Phases.** HMM in the style of Vilpellet, trained on our flights: transition, search, climb. A missing
+   a flight gets the class held by at least 80% of its kept fixes (threshold to confirm), else "mixed". Mixed flights are
+   not used when terrains are compared.
+4. **Phases.** HMM in the style of Vilpellet, trained on our flights: transition, search, climb. First
+   define the variables he uses, then compute them from the cleaned flights (vertical speed, heading, turn rate), then train. A missing
    second is a missing observation (emission probability 1), with no interpolation and no splitting.
 5. **Motion per terrain.** MSD and alpha(tau) for all flights to study; the thinning of the sample at large tau;
    the chained MSD* and alpha*(tau) (name to settle); alpha fitted from 500 s, one per terrain; K(tau).
