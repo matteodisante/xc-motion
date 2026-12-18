@@ -17,7 +17,7 @@
 
 \section{Dati}
 I voli sono quelli di parapendio della Coupe Fédérale de Distance (FFVL): \cleanRaw{} tracce IGC.
-Per moto, fasi, terreno e gruppi studiamo i \cleanStudy{} che superano la pulizia (sezione~\ref{sec:pulizia}): decollano in Francia continentale, sono registrati a 1~Hz e non hanno buchi oltre il minuto. Hanno durata mediana \cleanStudyHours~h e in tutto \cleanStudyFixes{} miliardi di fix.
+Per moto, fasi, terreno e gruppi studiamo i \cleanStudy{} che superano la pulizia (sezione~\ref{sec:pulizia}): decollano in Francia continentale, sono registrati a 1~Hz e non hanno buchi oltre \cleanMaxGap~s. Hanno durata mediana \cleanStudyHours~h e in tutto \cleanStudyFixes{} miliardi di fix.
 
 Gli altri voli servono a una cosa sola: dire se un pilota ha volato da solo, cioè senza nessuno entro 10~km.
 È solo una distanza, e un vicino con un logger lento o con un buco è comunque un vicino: se lo ignorassimo, chi gli ha volato accanto passerebbe per solitario.
@@ -77,7 +77,7 @@ Le ultime due regole scelgono i voli da studiare. Chi non le rispetta non supera
 \setcounter{enumi}{6}
 \item \textbf{Voli a 1~Hz.} Diciamo che un volo è registrato a 1~Hz, cioè con un fix al secondo, se ha un fix in almeno il $\cleanOneHzShare\%$ dei secondi fra il primo e l'ultimo fix tenuto.
   Vale per \cleanOneHz{} voli, il $\cleanOneHzOfKept\%$ di quelli che restano dopo le sei regole descritte sopra.
-\item \textbf{Nessun buco oltre il minuto.} Fra due fix tenuti non devono passare più di \cleanMaxGap~s. In un buco più lungo il pilota può cambiare fase senza che lo vediamo.
+\item \textbf{Nessun buco oltre \cleanMaxGap~s.} Fra due fix tenuti non devono passare più di \cleanMaxGap~s. In un buco più lungo il pilota può cambiare fase senza che lo vediamo.
   Toglie \cleanGap{} voli, il $\cleanGapPct\%$ di quelli a 1~Hz.
 \end{enumerate}
 I buchi più corti restano come sono: non li riempiamo.
@@ -91,7 +91,7 @@ voli & numero \\
 tracce IGC di parapendio & \cleanRaw \\
 con decollo in Francia continentale (regola 1) & \cleanFrance \\
 con una traccia utile dopo la pulizia dei fix (regole 2--6) & \cleanKept \\
-a 1~Hz e senza buchi oltre il minuto (regole 7--8) & \textbf{\cleanStudy} \\
+a 1~Hz e senza buchi oltre \cleanMaxGap~s (regole 7--8) & \textbf{\cleanStudy} \\
 \midrule
 possibili vicini: ogni volo con una traccia utile, anche estero & \cleanNeighbours \\
 \bottomrule
@@ -144,7 +144,7 @@ con una quota IGN, ma senza classe & $\terrainCellsNone\%$ \\
 \small
 \setlength{\tabcolsep}{4pt}
 \input{tables/terrain_thresholds.tex}
-\caption{I \cleanStudy{} voli da studiare (registrati a 1~Hz e senza buchi oltre il minuto, \hyperref[par:cadenza]{paragrafo \emph{Cadenza e buchi}}, sezione~\ref{sec:pulizia}) per classe, al variare della percentuale minima di fix richiesta a un volo. Usiamo l'$\terrainShare\%$.}
+\caption{I \cleanStudy{} voli da studiare (registrati a 1~Hz e senza buchi oltre \cleanMaxGap~s, \hyperref[par:cadenza]{paragrafo \emph{Cadenza e buchi}}, sezione~\ref{sec:pulizia}) per classe, al variare della percentuale minima di fix richiesta a un volo. Usiamo l'$\terrainShare\%$.}
 \label{tab:soglie}
 \end{table}
 

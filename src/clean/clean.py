@@ -13,7 +13,7 @@ Then, in each flight, the fixes, in this order:
 Missing seconds stay missing.
 
 Last, the flights to study (motion, phases, terrain, groups), judged on their cleaned fixes: logged at 1 Hz and
-with no gap longer than 60 s. They are not a separate file: study_flights() picks them from flights.parquet.
+with no gap longer than 10 s. They are not a separate file: study_flights() picks them from flights.parquet.
 
 The other cleaned flights only count as possible neighbours, when we ask whether a pilot flew alone. For this
 the flights that take off outside mainland France are cleaned too, with the same steps, into files of their own.
@@ -51,7 +51,7 @@ MAX_SPEED = 50.0  # m/s, faster than any paraglider over the ground
 GROUND_WINDOW = 20  # s
 GROUND_SPEED = 2.0  # m/s
 ONE_HZ = 0.9  # a flight is logged at 1 Hz if it has at least this share of its seconds
-MAX_GAP = 60  # s, longest gap between two kept fixes in a flight to study
+MAX_GAP = 10  # s, longest gap between two kept fixes in a flight to study
 CHUNK = 500  # flights per output file
 
 TO_L93 = Transformer.from_crs("EPSG:4326", "EPSG:2154", always_xy=True)

@@ -82,12 +82,12 @@ def test_no_pressure_altitude_is_nan_not_zero(tmp_path):
     assert row["baro_zero"] and np.isnan(fixes["zb"]).all()
 
 
-def test_study_flights_needs_1_hz_and_no_gap_over_a_minute():
+def test_study_flights_needs_1_hz_and_no_gap_over_10_s():
     flights = pd.DataFrame({
         "flight_id": [1, 2, 3, 4],
         "verdict": ["kept", "kept", "kept", "never moves"],
         "n_kept": [901, 900, 950, np.nan],  # 90% of 1000 s, just less, 95%
         "duration_s": [1000.0, 1000.0, 1000.0, np.nan],
-        "max_gap": [60.0, 5.0, 61.0, np.nan],
+        "max_gap": [10.0, 5.0, 11.0, np.nan],
     })
     assert list(study_flights(flights)["flight_id"]) == [1]

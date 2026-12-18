@@ -14,7 +14,7 @@ Status: step 3 (terrain) done, 2026-12-18. Next: step 4 (phases).
    - Order: mainland France (from the catalogue), then the rules on the fixes, then the rules on the flights, which judge
      the cleaned track.
    - Flights to study = logged at 1 Hz (at least 90% of the seconds, `(n_kept - 1) / duration_s >= 0.9`) and no gap longer
-     than 60 s between two kept fixes: 104,547, picked by `study_flights()` in `src/clean/clean.py`. Steps 3 to 8 use these.
+     than 10 s between two kept fixes: 99,526, picked by `study_flights()` in `src/clean/clean.py`. Steps 3 to 8 use these.
    - The other cleaned flights stay in the data and serve only as possible neighbours in the alone test of step 8. For the
      same reason the flights that take off outside mainland France are cleaned too, in files of their own.
 3. **Terrain** (done). Every 25 m cell of the IGN elevation model gets a class from the mean elevation of the 10 km x 10 km
