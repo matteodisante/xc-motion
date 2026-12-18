@@ -7,6 +7,9 @@ the next session: Fatto / Trovato / Non va / Prossimo).
 - Simplicity first: the fewest steps, the plainest code (loops are fine), and still fast enough to run.
 - Code is written here; nothing is copied from xc-lab or xc-dynamics.
 - The report is in Italian, at most 20 pages with everything included. Everything else (code, README, plan) is in English.
+- No number computed from the data is typed in the report. A script in `report/numbers/` (one per section) writes it as a
+  LaTeX command, or a script in `report/tables/` writes the table. A threshold is a constant at the top of its step's code,
+  and the script imports it from there; there is no config file. `report/build.sh` reruns the scripts and builds the PDF.
 - Cite only the papers we take something concrete from.
 - Paragliders only; hang gliders are not used.
 - Raw data are read-only: IGC files under `/Volumes/SSD_DATA/xc-viewer-data/paragliders/raw/igc/`, DEM IGN 25 m under

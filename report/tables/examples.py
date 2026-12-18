@@ -1,12 +1,14 @@
 """Tables for the report appendix: rows of flights.parquet for four example flights (one per verdict or
 logging rate) and the first fixes of the 1 Hz example.
 
-Run from the repository folder: uv run python report/tables/examples.py
+Run from the repository folder: uv run python -m report.tables.examples
 """
 from pathlib import Path
 
 import pandas as pd
 import pyarrow.parquet as pq
+
+from clean.clean import ONE_HZ
 
 CLEAN = Path("/Volumes/SSD_DATA/xc-motion/clean")
 HERE = Path(__file__).parent
@@ -18,7 +20,7 @@ def pick_flights(flights):
     fixes = pq.read_table(CLEAN / "fixes" / "part-00100.parquet").to_pandas()
     ids = fixes["flight_id"].unique()
     share = (flights["n_kept"] - 1) / flights["duration_s"]
-    one_hz = flights[flights["flight_id"].isin(ids) & (share >= 0.9) & ~flights["baro_zero"].astype(bool)]
+    one_hz = flights[flights["flight_id"].isin(ids) & (share >= ONE_HZ) & ~flights["baro_zero"].astype(bool)]
     first = one_hz.sort_values("flight_id").iloc[0]
     five = flights[(flights["verdict"] == "kept") & (flights["median_dt"] == 5)].sort_values("flight_id").iloc[0]
     outside = flights[flights["verdict"] == "outside France"].sort_values("flight_id").iloc[0]
