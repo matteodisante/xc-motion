@@ -1,5 +1,5 @@
-"""Table: flights to study in each terrain class when a flight needs 50, 60, 70 or 80% of its fixes in the class,
-and the median duration of the flights of each class at 80%, the threshold we use.
+"""Table: flights to study in each terrain class when a flight needs 50, 60, 70 or 80% of its fixes in the class.
+We use 80%.
 
 Run from the repository folder: uv run python -m report.tables.terrain
 """
@@ -19,7 +19,6 @@ NAMES = ["misto", "pianura", "collina", "bassa montagna", "alta montagna"]
 flights = study_flights(pd.read_parquet(DATA / "clean/flights.parquet"))
 flights = flights.merge(pd.read_parquet(DATA / "terrain/flights.parquet"))
 share = flights[CLASSES].to_numpy() / flights[["n_kept"]].to_numpy()
-hours = flights["duration_s"].to_numpy() / 3600
 
 cells = {k: [] for k in range(5)}
 for threshold in [0.5, 0.6, 0.7, MIN_SHARE]:
@@ -27,11 +26,9 @@ for threshold in [0.5, 0.6, 0.7, MIN_SHARE]:
     for c in range(5):
         n = int((k == c).sum())
         cells[c].append(f"{n:,}".replace(",", r"\,") + f" ({100 * n / len(k):.1f}\\%)")
-for c in range(5):
-    cells[c].append(f"{np.median(hours[k == c]):.1f} h")  # k is the one of the last threshold, 80%
 
-lines = [r"\begin{tabular}{lrrrrr}", r"\toprule",
-         r"terreno & $50\%$ & $60\%$ & $70\%$ & $80\%$ (scelta) & durata mediana \\", r"\midrule"]
+lines = [r"\begin{tabular}{lrrrr}", r"\toprule",
+         r"terreno & $50\%$ & $60\%$ & $70\%$ & $80\%$ (scelta) \\", r"\midrule"]
 for c in [1, 2, 3, 4, 0]:
     lines.append(" & ".join([NAMES[c]] + cells[c]) + r" \\")
 lines += [r"\bottomrule", r"\end{tabular}"]

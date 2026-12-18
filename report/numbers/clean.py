@@ -52,6 +52,7 @@ def main():
         "StudyHours": f"{study['duration_s'].median() / 3600:.1f}",
         "StudyFixes": f"{study['n_kept'].sum() / 1e9:.2f}",  # billions
         "Abroad": count((abroad["verdict"] == "kept").sum()),
+        "Neighbours": count(len(kept) + (abroad["verdict"] == "kept").sum()),  # possible neighbours, alone test
         # what each step removes, % of the flights to study
         "InvalidPct": percent(study["n_valid"] < study["n_b"]),
         "TimePct": percent(study["n_ordered"] < study["n_valid"]),

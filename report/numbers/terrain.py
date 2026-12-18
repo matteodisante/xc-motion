@@ -23,7 +23,8 @@ def main():
 
     flights = study_flights(pd.read_parquet(CLEAN / "flights.parquet")).merge(pd.read_parquet(OUT / "flights.parquet"))
     fixes = flights[CLASSES].to_numpy()
-    mixed = fixes[flights["terrain"] == "mixed"][:, 1:]
+    is_mixed = flights["terrain"] == "mixed"
+    mixed = fixes[is_mixed][:, 1:]
     two = np.sort(np.argsort(-mixed, axis=1)[:, :2], axis=1)  # the two main classes: 0 plains ... 3 high mountains
 
     numbers = {
@@ -40,6 +41,9 @@ def main():
         "CellsNone": f"{100 * none / known:.1f}",
         "FixesNone": f"{100 * fixes[:, 0].sum() / fixes.sum():.1f}",
         "Mixed": f"{100 * len(mixed) / len(flights):.0f}",
+        "Pure": count(int((~is_mixed).sum())),
+        "MixedHours": f"{flights.loc[is_mixed, 'duration_s'].median() / 3600:.1f}",
+        "PureHours": f"{flights.loc[~is_mixed, 'duration_s'].median() / 3600:.1f}",
         "MixedHillsLow": f"{100 * np.mean((two == [1, 2]).all(axis=1)):.0f}",
         "MixedLowHigh": f"{100 * np.mean((two == [2, 3]).all(axis=1)):.0f}",
     }
