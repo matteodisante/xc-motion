@@ -4,6 +4,7 @@
 \usepackage[italian]{babel}
 \usepackage[margin=2.5cm]{geometry}
 \usepackage{amsmath,graphicx,booktabs,hyperref}
+\setlength{\floatsep}{32pt}  % space between a figure and a table on the same page
 
 \input{numbers/clean.tex}
 \input{numbers/terrain.tex}
@@ -100,64 +101,45 @@ a 1~Hz e senza buchi oltre \cleanMaxGap~s (regole~\ref{r:hz}--\ref{r:buchi}) & \
 possibili vicini: ogni volo non scartato, anche estero & \cleanNeighbours & \cleanNeighboursDuration \\
 \bottomrule
 \end{tabular}
-\caption{Quanti voli restano dopo ogni parte della pulizia e la loro durata. Nelle prime due righe la durata è quella della traccia grezza, dal primo all'ultimo fix; nelle altre è quella della traccia pulita. Dalla prima alla quarta riga i voli si riducono man mano: ogni riga parte dai voli di quella sopra e tiene solo quelli che rispettano le regole fra parentesi. In grassetto i voli che superano la pulizia, cioè quelli che studiamo: decollo in Francia continentale, almeno il $\cleanOneHzShare\%$ dei secondi registrati e mai più di \cleanMaxGap~s fra due fix tenuti. L'ultima riga è un insieme a parte: i voli con cui confrontiamo ognuno di questi per dire se il pilota ha volato da solo. Sono i \cleanKept{} della terza riga più \cleanAbroad{} con decollo altrove, puliti allo stesso modo.}
+\caption{Quanti voli restano dopo ogni parte della pulizia e la loro durata. Dalla prima alla quarta riga i voli si riducono man mano: ogni riga parte dai voli di quella sopra e tiene solo quelli che rispettano le regole fra parentesi. In grassetto i voli che studiamo. L'ultima riga è un insieme a parte: i voli con cui confrontiamo ognuno di questi per dire se il pilota ha volato da solo. Sono i \cleanKept{} della terza riga più \cleanAbroad{} con decollo altrove, puliti allo stesso modo.}
 \label{tab:pulizia}
 \end{table}
 
 Il codice è \texttt{src/clean/clean.py}, e ogni regola ha un test in \texttt{tests/clean/test\_clean.py}.
 
 \section{Terreno}
-Dividiamo il terreno in quattro classi secondo la quota, con le soglie di Hernández-Aguayo, Cristelli e Benzaquen (arXiv:2608.00241, eq.~1).
+Dividiamo il terreno in quattro classi secondo la quota, con le soglie di Hernández-Aguayo, Cristelli e Benzaquen~\cite{hernandez2026} (la loro \href{https://arxiv.org/html/2608.00241v2\#S2.E1}{eq.~1}).
 
 \begin{enumerate}
-\item \textbf{Classe di un punto del terreno.} Per ogni cella da 25~m del modello IGN (appendice~\ref{app:dem}) prendiamo la quota media del quadrato di $\terrainSquare \times \terrainSquare$~km centrato su di lei: sotto \terrainPlainsMax~m è pianura, fra \terrainPlainsMax{} e \terrainHillsMax~m collina, fra \terrainHillsMax{} e \terrainLowMax~m bassa montagna, da \terrainLowMax~m in su alta montagna (figura~\ref{fig:terreno}).
-  Usiamo la media del quadrato e non la quota della singola cella da 25~m perché la classe deve descrivere la zona: un fondovalle stretto in mezzo alle Alpi non è pianura.
-  La media si fa sulle celle da 25~m del quadrato che hanno una quota. Se sono meno di metà, la cella da 25~m al centro resta senza classe: conosciamo troppo poco dei suoi dintorni.
-\item \textbf{Classe di un fix.} È quella della cella da 25~m in cui cade. I fix in mare, oltre confine o su una cella da 25~m senza classe non ne hanno una ($\terrainFixesNone\%$), ma contano nel totale del volo.
-\item \textbf{Classe di un volo.} È quella di almeno l'$\terrainShare\%$ dei suoi fix. Se nessuna ci arriva, il volo è misto.
+\item \textbf{Classe di un punto del terreno.} Le quote sono quelle ufficiali dell'IGN, l'istituto geografico pubblico francese~\cite{bdalti}: una ogni 25~m (appendice~\ref{app:dem}). Per ogni cella da 25~m prendiamo la quota media del quadrato di $\terrainSquare \times \terrainSquare$~km centrato su di lei\footnote{Usiamo la media del quadrato e non la quota della singola cella da 25~m perché la classe deve descrivere la zona: un fondovalle stretto in mezzo alle Alpi non è pianura.}: sotto \terrainPlainsMax~m è pianura, fra \terrainPlainsMax{} e \terrainHillsMax~m collina, fra \terrainHillsMax{} e \terrainLowMax~m bassa montagna, da \terrainLowMax~m in su alta montagna (figura~\ref{fig:terreno}).
+  La media si fa sulle celle da 25~m del quadrato che hanno una quota\footnote{Se a una cella manca la quota, di solito non è per un errore. I dati dell'IGN si fermano poco oltre il confine: un quadrato vicino al confine può quindi comprendere celle in Spagna, in Italia o in Svizzera, per le quali non abbiamo una quota. Lo stesso succede sulla costa, dove una parte del quadrato è mare.}. Se sono meno di metà, la cella da 25~m al centro resta senza classe: conosciamo troppo poco dei suoi dintorni.
+\item \textbf{Classe di un fix.} È quella della cella da 25~m in cui cade. I fix in mare, oltre confine o su una cella da 25~m senza classe non ne hanno una: sono lo $\terrainFixesNone\%$ dei fix.
+\item \textbf{Classe di un volo.} È quella di almeno l'$\terrainShare\%$ di tutti i suoi fix, compresi quelli senza classe. Per esempio, un volo con il $75\%$ dei fix in pianura e il $25\%$ in mare non è di pianura. Se nessuna classe arriva all'$\terrainShare\%$, il volo è misto. La tabella~\ref{tab:soglie} dice quanti voli cadono in ogni classe.
+
+La soglia dell'$\terrainShare\%$ è ancora provvisoria (tabella~\ref{tab:soglie}). Abbassandola avremmo più voli, soprattutto in alta montagna, dove ora sono pochi: al $50\%$ sarebbero più del doppio. Ma al $50\%$ un volo può aver passato l'altra metà del tempo su altri terreni, e il confronto fra terreni ne uscirebbe falsato. Con l'$\terrainShare\%$ ogni volo è stato quasi sempre sullo stesso terreno.
 \end{enumerate}
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=0.62\textwidth]{fig/terrain.pdf}
-\caption{La classe di ogni punto della Francia continentale, in coordinate Lambert-93. In grigio dove non c'è una classe: mare, estero e celle da 25~m per cui più di metà del quadrato di \terrainSquare~km attorno non ha una quota.}
+\caption{La classe di ogni punto della Francia continentale, in coordinate Lambert-93. Delle celle da 25~m con una quota IGN, il $\terrainCellsPlains\%$ è pianura, il $\terrainCellsHills\%$ collina, l'$\terrainCellsLow\%$ bassa montagna e il $\terrainCellsHigh\%$ alta montagna. In grigio dove non c'è una classe.}
 \label{fig:terreno}
 \end{figure}
 
-La tabella~\ref{tab:celle} dice che percentuale delle celle da 25~m cade in ogni classe, la tabella~\ref{tab:soglie} quanti voli.
 
-\begin{table}[ht]
-\centering
-\begin{tabular}{lr}
-\toprule
-terreno & percentuale \\
-\midrule
-pianura & $\terrainCellsPlains\%$ \\
-collina & $\terrainCellsHills\%$ \\
-bassa montagna & $\terrainCellsLow\%$ \\
-alta montagna & $\terrainCellsHigh\%$ \\
-con una quota IGN, ma senza classe & $\terrainCellsNone\%$ \\
-\bottomrule
-\end{tabular}
-\caption{Le \terrainCells{} celle da 25~m con una quota IGN, per classe. Sono la Francia continentale e una striscia sottile oltre il confine; il mare e il resto dell'estero non sono contati. L'ultima riga sono le celle da 25~m di questa zona a cui non abbiamo potuto dare una classe, perché più di metà del quadrato di \terrainSquare~km attorno a loro non ha una quota: stanno lungo la costa e il confine.}
-\label{tab:celle}
-\end{table}
 
 \begin{table}[ht]
 \centering
 \small
 \setlength{\tabcolsep}{4pt}
 \input{tables/terrain_thresholds.tex}
-\caption{I \cleanStudy{} voli da studiare (registrati a 1~Hz e senza buchi oltre \cleanMaxGap~s, \hyperref[par:cadenza]{paragrafo \emph{Scelta dei voli da studiare}}, sezione~\ref{sec:pulizia}) per classe, al variare della percentuale minima di fix richiesta a un volo. Usiamo l'$\terrainShare\%$.}
+\caption{I \cleanStudy{} voli da studiare, per classe, al variare della percentuale minima di fix richiesta a un volo. Usiamo l'$\terrainShare\%$. I voli misti non si usano nel confronto fra terreni. Le due classi più frequenti di un volo misto sono quasi sempre collina e bassa montagna ($\terrainMixedHillsLow\%$ dei casi) o bassa e alta montagna ($\terrainMixedLowHigh\%$).
+I voli misti sono anche più lunghi (durata mediana \terrainMixedHours~h contro \terrainPureHours~h degli altri): chi vola di più attraversa più terreni.}
 \label{tab:soglie}
 \end{table}
 
-Con la soglia dell'$\terrainShare\%$ il $\terrainMixed\%$ dei voli è misto. Le due classi più frequenti di un volo misto sono quasi sempre collina e bassa montagna ($\terrainMixedHillsLow\%$ dei casi) o bassa e alta montagna ($\terrainMixedLowHigh\%$).
-I voli misti sono anche più lunghi (durata mediana \terrainMixedHours~h contro \terrainPureHours~h degli altri): chi vola di più attraversa più terreni.
-I voli misti non si usano nel confronto fra terreni: restano \terrainPure{} voli.
-Una soglia più bassa lascia meno voli misti, ma le classi diventano meno pulite.
 
-Il lato del quadrato è una scelta nostra. Su un campione di 17\,414 voli, di ogni cadenza, i misti sono il $52\%$ con 5~km, il $46\%$ con 10~km e il $33\%$ con 20~km; i voli che passano da una classe a un'altra, senza contare i misti, sono al più l'$1.6\%$.
+
 
 Il codice è \texttt{src/terrain/terrain.py}, con i test in \texttt{tests/terrain/test\_terrain.py}.
 
@@ -249,7 +231,7 @@ La conversione è fatta con la libreria \texttt{pyproj}. Le coordinate sono arro
 
 \section{Il modello del terreno}
 \label{app:dem}
-Per il terreno e le creste usiamo la BD ALTI\textsuperscript{\textregistered} v2 dell'IGN, l'istituto geografico francese (licenza aperta).
+Per il terreno e le creste usiamo la BD ALTI\textsuperscript{\textregistered} v2 dell'IGN, l'istituto geografico pubblico francese (licenza aperta)~\cite{bdalti}.
 È una griglia di quote del suolo nudo, senza edifici né alberi, con una cella ogni 25~m, già in Lambert-93.
 
 \paragraph{Come è fornita.}
@@ -316,5 +298,17 @@ L'ora UTC di un fix è la data più \texttt{start\_utc\_s} più \texttt{t}.
 \caption{I primi sei fix del volo a 1~Hz della tabella~\ref{tab:flights}.}
 \label{tab:fixes}
 \end{table}
+
+\begin{thebibliography}{9}
+\bibitem{hernandez2026}
+C.~Hernández-Aguayo, M.~Cristelli e M.~Benzaquen,
+\emph{From Flight Logs to Atmospheric Science: Paragliders as Convection Sensors for Identifying Thermal Predictors},
+\href{https://arxiv.org/abs/2608.00241}{arXiv:2608.00241} (2026).
+
+\bibitem{bdalti}
+Institut national de l'information géographique et forestière (IGN),
+\emph{BD ALTI\textsuperscript{\textregistered}}, versione 2, modello digitale del terreno a 25~m,
+\href{https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-ALTI}{cartes.gouv.fr}.
+\end{thebibliography}
 
 \end{document}
