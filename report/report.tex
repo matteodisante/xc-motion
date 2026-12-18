@@ -8,7 +8,7 @@
 \input{numbers/clean.tex}
 \input{numbers/terrain.tex}
 
-\title{Terreno e compagnia nel moto dei parapendii}
+\title{Effetto del terreno e dei gruppi sulla dinamica dei voli in parapendio}
 \author{Authors}
 \date{18 dicembre 2026}
 
@@ -17,70 +17,72 @@
 
 \section{Dati}
 I voli sono quelli di parapendio della Coupe Fédérale de Distance (FFVL): \cleanRaw{} tracce IGC.
-Per moto, fasi, terreno e gruppi studiamo i \cleanStudy{} che superano la pulizia (sezione~\ref{sec:pulizia}): decollano in Francia continentale, sono registrati a 1~Hz e non hanno buchi oltre \cleanMaxGap~s. Hanno durata mediana \cleanStudyHours~h e in tutto \cleanStudyFixes{} miliardi di fix.
-
-Gli altri voli servono a una cosa sola: dire se un pilota ha volato da solo, cioè senza nessuno entro 10~km.
-È solo una distanza, e un vicino con un logger lento o con un buco è comunque un vicino: se lo ignorassimo, chi gli ha volato accanto passerebbe per solitario.
-Per lo stesso motivo fra i possibili vicini ci sono anche i \cleanAbroad{} voli con decollo fuori dalla Francia continentale, puliti allo stesso modo: chi decolla poco oltre il confine può volare accanto a chi è partito in Francia.
-Vediamo però solo chi ha caricato la sua traccia sul sito della FFVL: \emph{da solo} vuol dire da solo fra questi voli.
+Ogni volo ha anche una scheda nel catalogo della FFVL, che contiene, fra le altre cose, la vela usata, il tipo di percorso (per esempio triangolo o distanza libera) e i nomi dei siti di decollo e di atterraggio.
+A noi serve solo il dipartimento del decollo, per scegliere i voli in Francia continentale (regola~\ref{r:francia}).\\
+Studiamo i \cleanStudy{} che superano la pulizia (sezione~\ref{sec:pulizia}).\\
+Teniamo comunque gli altri voli (quelli che non superano la pulizia) che servono a dire se un pilota ha volato da solo (solo = senza nessuno entro 10~km).
 
 \section{Pulizia}
 \label{sec:pulizia}
-Una traccia IGC è una lista di fix: istante (ora UTC al secondo), latitudine, longitudine, un flag di validità e due quote.
-La pulizia ha quattro parti, in quest'ordine:
+Ogni volo è salvato come una traccia IGC, che è una lista di fix: istante (ora UTC al secondo), latitudine, longitudine, un flag di validità della quota GPS e due quote (GPS e barometrica).
+Ogni fix riporta solo l'ora e la data del volo è scritta nell'intestazione del file e nel suo nome, da cui la leggiamo.\\
+La pulizia si articola in quattro parti, eseguite in quest'ordine:
 \begin{itemize}
-\item sceglie i voli dal catalogo;
-\item converte le posizioni in metri;
-\item toglie i fix sbagliati;
-\item sceglie i voli da studiare.
+\item \textbf{scelta dal catalogo}, in base al decollo (Francia continentale);
+\item \textbf{conversione in metri} delle posizioni (da latitudine e longitudine a coordinate (x,y) Lambert-93);
+\item \textbf{pulizia dei fix}: si tolgono quelli problematici (non validi, ripetuti o indietro nel tempo, salti del GPS e tratti a terra);
+\item \textbf{scelta dei voli da studiare:} si tengono quelli campionati a 1~Hz e con max gap temporale di \cleanMaxGap~s.
 \end{itemize}
-I voli da studiare si scelgono alla fine perché questa scelta guarda la traccia, e deve giudicare quella già pulita: togliere i fix sbagliati apre dei buchi, e tagliare i tratti a terra ne chiude altri.
-Un volo \emph{supera la pulizia} se rispetta tutte le regole sui voli (1, 7 e 8) e se, tolti i fix sbagliati (regole 3--6), ne resta una traccia utile. I voli che superano la pulizia sono quelli da studiare (tabella~\ref{tab:pulizia}).
+I voli che superano la pulizia sono quelli da studiare (tabella~\ref{tab:pulizia}).
 Dove non è detto altro, le percentuali di questa sezione sono su questi \cleanStudy{} voli.
 
 \paragraph{Scelta dal catalogo.}
 \begin{enumerate}
-\item \textbf{Solo voli in Francia continentale.} Il catalogo dà il dipartimento del decollo. Teniamo 01--95 senza la Corsica (20, 2A, 2B).
-  I voli all'estero e oltremare (per esempio La Réunion) non li studiamo, ma passano dalla stessa pulizia dei fix e restano come possibili vicini, per dire se un pilota ha volato da solo.
+\item\label{r:francia} \textbf{Solo voli in Francia continentale.} Il catalogo dà il dipartimento del decollo. Teniamo i voli con decollo nei dipartimenti 01--95 senza la Corsica (20, 2A, 2B).
+I voli all'estero e oltremare (per esempio La Réunion) non li studiamo, ma passano dalla stessa conversione in metri e dalla stessa pulizia dei fix (regole~\ref{r:metri}--\ref{r:terra}) e restano come possibili vicini per dire se un pilota ha volato da solo.
 \end{enumerate}
 
 \paragraph{Conversione in metri.}
 \begin{enumerate}
 \setcounter{enumi}{1}
-\item \textbf{Coordinate euclidee: (lat, long) $\to (x, y)$.} Il GPS dà latitudine e longitudine, in gradi. Le trasformiamo in due coordinate $x$ e $y$ in metri su un piano, con la proiezione Lambert-93 (appendice~\ref{app:lambert}).
-  La terza coordinata, $z$, è la quota GPS, perché è più accurata in termini assoluti.
-  Dove c'è, teniamo anche la quota barometrica; manca (vale zero) nel $\cleanNoBaroPct\%$ dei voli.
+\item\label{r:metri} \textbf{Coordinate euclidee: (lat, long) $\to (x, y)$.} Il GPS dà latitudine e longitudine in gradi. Le trasformiamo in due coordinate $x$ e $y$ in metri su un piano, con la proiezione Lambert-93 (appendice~\ref{app:lambert}).
+  La terza coordinata, $z$, è la quota GPS, scelta perché è più accurata in termini assoluti rispetto alla quota barometrica.
+  Dove c'è, teniamo anche la quota barometrica.
 \end{enumerate}
 
 \paragraph{Pulizia dei fix.}
-Questi quattro passaggi tolgono fix, non voli. Un volo si scarta solo se alla fine non ne resta una traccia utile, cioè se ha meno di due fix validi o se il pilota non si muove mai: succede a \cleanDropped{} voli.
+Questi quattro passaggi agiscono sui fix. Alla fine dei quattro passaggi sui fix, un volo si scarta in due casi: se restano meno di due fix validi o se non si misura mai uno spostamento a più di \cleanGroundSpeed~m/s (regola~\ref{r:terra}). Succede a \cleanDropped{} voli.
 \begin{enumerate}
 \setcounter{enumi}{2}
-\item \textbf{Fix validi.} Si scartano i fix con flag V (il GPS non ha una posizione) e le righe illeggibili.
+\item\label{r:validi} \textbf{Fix validi.} Si scartano i fix con flag V (la quota GPS non è valida) e le righe del file rovinate, ovvero troncate o con caratteri che non sono cifre dove dovrebbe esserci un numero.
   Capita nel $\cleanInvalidPct\%$ dei voli.
-\item \textbf{Tempo in avanti.} Un fix resta solo se il suo istante viene dopo quello dell'ultimo fix tenuto.
-  Toglie i fix ripetuti e i ritorni indietro dell'orologio, presenti nell'$\cleanTimePct\%$ dei voli.
-  L'istante di un fix è l'ora UTC al secondo, il tempo universale (in Francia l'ora locale è UTC+1 d'inverno e UTC+2 d'estate).
-  La data viene dal nome del file.
-\item \textbf{Salti del GPS.} Un fix si scarta se, per raggiungerlo dall'ultimo fix tenuto, serve una velocità sopra i \cleanMaxSpeed~m/s (\cleanMaxSpeedKmh~km/h, più di qualunque parapendio sul suolo).
+\item\label{r:tempo} \textbf{Tempo in avanti.} Toglie i fix ripetuti e i ritorni indietro dell'orologio, presenti nell'$\cleanTimePct\%$ dei voli.
+\item\label{r:salti} \textbf{Salti del GPS.} Un fix si scarta se, per raggiungerlo dall'ultimo fix tenuto, serve una velocità sopra i \cleanMaxSpeed~m/s (\cleanMaxSpeedKmh~km/h, più di qualunque parapendio sul suolo).
   Tocca il $\cleanJumpPct\%$ dei voli, e solo \cleanJumpLossFlights{} perdono più del $\cleanJumpLoss\%$ dei fix.
-\item \textbf{Tratti a terra.} All'inizio e alla fine il logger spesso registra il pilota fermo: attesa al decollo, logger acceso dopo l'atterraggio.
+\item\label{r:terra} \textbf{Tratti a terra.} All'inizio e alla fine il logger spesso registra il pilota fermo: attesa al decollo, logger acceso dopo l'atterraggio.
   Teniamo il volo dalla prima all'ultima finestra di \cleanGroundWindow~s in cui il pilota si sposta a più di \cleanGroundSpeed~m/s.
   Tocca il $\cleanGroundPct\%$ dei voli, ma a metà di loro toglie meno dello $\cleanGroundMedian\%$ della traccia.
 \end{enumerate}
 
 \phantomsection
-\paragraph{Cadenza e buchi.}
+\paragraph{Scelta dei voli da studiare.}
 \label{par:cadenza}
 Le ultime due regole scelgono i voli da studiare. Chi non le rispetta non supera la pulizia, ma resta nei dati come possibile vicino.
 \begin{enumerate}
 \setcounter{enumi}{6}
-\item \textbf{Voli a 1~Hz.} Diciamo che un volo è registrato a 1~Hz, cioè con un fix al secondo, se ha un fix in almeno il $\cleanOneHzShare\%$ dei secondi fra il primo e l'ultimo fix tenuto.
+\item\label{r:hz} \textbf{Voli a 1~Hz.} In una traccia IGC gli istanti sono secondi interi, quindi un logger a 1~Hz dovrebbe dare un fix per ogni secondo. In pratica ogni tanto ne salta qualcuno.
+  Usiamo perciò una definizione operativa: un volo è campionato a 1~Hz se
+  \[
+  \frac{N-1}{t_N-t_1} \ge \cleanOneHzShare\%,
+  \]
+  dove $N$ è il numero di fix tenuti e $t_1$, $t_N$ sono gli istanti, in secondi, del primo e dell'ultimo.
+  Se non manca nessun secondo il rapporto vale $100\%$ (per esempio, 11 fix in 10~s); se ne manca uno su dieci, vale $90\%$.
   Vale per \cleanOneHz{} voli, il $\cleanOneHzOfKept\%$ di quelli che restano dopo le sei regole descritte sopra.
-\item \textbf{Nessun buco oltre \cleanMaxGap~s.} Fra due fix tenuti non devono passare più di \cleanMaxGap~s. In un buco più lungo il pilota può cambiare fase senza che lo vediamo.
-  Toglie \cleanGap{} voli, il $\cleanGapPct\%$ di quelli a 1~Hz.
+\item\label{r:buchi} \textbf{Nessun buco oltre \cleanMaxGap~s.} Fra due fix tenuti non devono passare più di \cleanMaxGap~s. Abbiamo scelto una soglia così corta perché in un buco lungo il pilota potrebbe iniziare e finire un'intera fase senza che noi la vediamo.
+  Toglie \cleanGap{} voli, il $\cleanGapPct\%$ di quelli a 1~Hz.\\
+  I buchi più corti restano come sono: non li riempiamo.
 \end{enumerate}
-I buchi più corti restano come sono: non li riempiamo.
+
 
 \begin{table}[ht]
 \centering
@@ -91,14 +93,14 @@ I buchi più corti restano come sono: non li riempiamo.
 voli & numero & mediana & 10--90\% \\
 \midrule
 tracce IGC di parapendio & \cleanRaw & \cleanRawDuration \\
-con decollo in Francia continentale (regola 1) & \cleanFrance & \cleanFranceDuration \\
-con una traccia utile dopo la pulizia dei fix (regole 2--6) & \cleanKept & \cleanKeptDuration \\
-a 1~Hz e senza buchi oltre \cleanMaxGap~s (regole 7--8) & \textbf{\cleanStudy} & \cleanStudyDuration \\
+con decollo in Francia continentale (regola~\ref{r:francia}) & \cleanFrance & \cleanFranceDuration \\
+non scartati dalla pulizia dei fix (regole~\ref{r:metri}--\ref{r:terra}) & \cleanKept & \cleanKeptDuration \\
+a 1~Hz e senza buchi oltre \cleanMaxGap~s (regole~\ref{r:hz}--\ref{r:buchi}) & \textbf{\cleanStudy} & \cleanStudyDuration \\
 \midrule
-possibili vicini: ogni volo con una traccia utile, anche estero & \cleanNeighbours & \cleanNeighboursDuration \\
+possibili vicini: ogni volo non scartato, anche estero & \cleanNeighbours & \cleanNeighboursDuration \\
 \bottomrule
 \end{tabular}
-\caption{Quanti voli restano dopo ogni parte della pulizia e la loro durata. Nelle prime due righe la durata è quella della traccia grezza, dal primo all'ultimo fix; nelle altre è quella della traccia pulita. Nelle prime quattro righe, ogni riga conta i voli della riga sopra che rispettano anche le regole indicate. In grassetto i voli che superano la pulizia, cioè quelli che studiamo: decollo in Francia continentale, almeno il $\cleanOneHzShare\%$ dei secondi registrati e mai più di \cleanMaxGap~s fra due fix tenuti. L'ultima riga è un insieme a parte: i voli con cui confrontiamo ognuno di questi per dire se il pilota ha volato da solo. Sono i \cleanKept{} della terza riga più \cleanAbroad{} con decollo altrove, puliti allo stesso modo.}
+\caption{Quanti voli restano dopo ogni parte della pulizia e la loro durata. Nelle prime due righe la durata è quella della traccia grezza, dal primo all'ultimo fix; nelle altre è quella della traccia pulita. Dalla prima alla quarta riga i voli si riducono man mano: ogni riga parte dai voli di quella sopra e tiene solo quelli che rispettano le regole fra parentesi. In grassetto i voli che superano la pulizia, cioè quelli che studiamo: decollo in Francia continentale, almeno il $\cleanOneHzShare\%$ dei secondi registrati e mai più di \cleanMaxGap~s fra due fix tenuti. L'ultima riga è un insieme a parte: i voli con cui confrontiamo ognuno di questi per dire se il pilota ha volato da solo. Sono i \cleanKept{} della terza riga più \cleanAbroad{} con decollo altrove, puliti allo stesso modo.}
 \label{tab:pulizia}
 \end{table}
 
@@ -146,7 +148,7 @@ con una quota IGN, ma senza classe & $\terrainCellsNone\%$ \\
 \small
 \setlength{\tabcolsep}{4pt}
 \input{tables/terrain_thresholds.tex}
-\caption{I \cleanStudy{} voli da studiare (registrati a 1~Hz e senza buchi oltre \cleanMaxGap~s, \hyperref[par:cadenza]{paragrafo \emph{Cadenza e buchi}}, sezione~\ref{sec:pulizia}) per classe, al variare della percentuale minima di fix richiesta a un volo. Usiamo l'$\terrainShare\%$.}
+\caption{I \cleanStudy{} voli da studiare (registrati a 1~Hz e senza buchi oltre \cleanMaxGap~s, \hyperref[par:cadenza]{paragrafo \emph{Scelta dei voli da studiare}}, sezione~\ref{sec:pulizia}) per classe, al variare della percentuale minima di fix richiesta a un volo. Usiamo l'$\terrainShare\%$.}
 \label{tab:soglie}
 \end{table}
 
