@@ -5,61 +5,91 @@
 \usepackage[margin=2.5cm]{geometry}
 \usepackage{amsmath,graphicx,booktabs,hyperref}
 
+\input{numbers/clean.tex}
+\input{numbers/terrain.tex}
+
 \title{Terreno e compagnia nel moto dei parapendii}
 \author{Authors}
-\date{17 dicembre 2026}
+\date{18 dicembre 2026}
 
 \begin{document}
 \maketitle
 
 \section{Dati}
-I voli sono quelli di parapendio della Coupe Fédérale de Distance (FFVL): 186\,052 tracce IGC.
-Teniamo i voli con decollo in Francia continentale: 174\,195 dopo la pulizia.
-Per moto, fasi e terreno usiamo i 105\,847 registrati a 1~Hz, con durata mediana 2.7~h e 1.18 miliardi di fix.
-Anche i gruppi si formano solo fra voli a 1~Hz, perché la loro regola usa le fasi del volo.
-Gli altri voli, registrati più di rado, servono a una cosa sola: dire se un pilota ha volato da solo, cioè senza nessuno entro 10~km.
-È solo una distanza e non richiede le fasi, e un vicino con un logger lento è comunque un vicino: se li ignorassimo, chi ha volato accanto a uno di loro passerebbe per solitario.
+I voli sono quelli di parapendio della Coupe Fédérale de Distance (FFVL): \cleanRaw{} tracce IGC.
+Teniamo i voli con decollo in Francia continentale: \cleanKept{} dopo la pulizia.
+Per moto, fasi, terreno e gruppi studiamo \cleanStudy{} di questi: quelli registrati a 1~Hz e senza buchi oltre il minuto (\hyperref[par:cadenza]{paragrafo \emph{Cadenza e buchi}}, sezione~\ref{sec:pulizia}). Hanno durata mediana \cleanStudyHours~h e in tutto \cleanStudyFixes{} miliardi di fix.
+
+Gli altri voli servono a una cosa sola: dire se un pilota ha volato da solo, cioè senza nessuno entro 10~km.
+È solo una distanza, e un vicino con un logger lento o con un buco è comunque un vicino: se lo ignorassimo, chi gli ha volato accanto passerebbe per solitario.
+Per lo stesso motivo fra i possibili vicini ci sono anche i \cleanAbroad{} voli con decollo fuori dalla Francia continentale, puliti allo stesso modo: chi decolla poco oltre il confine può volare accanto a chi è partito in Francia.
+Vediamo però solo chi ha caricato la sua traccia sul sito della FFVL: \emph{da solo} vuol dire da solo fra questi voli.
 
 \section{Pulizia}
 \label{sec:pulizia}
 Una traccia IGC è una lista di fix: istante (ora UTC al secondo), latitudine, longitudine, un flag di validità e due quote.
-Tutte le percentuali di questa sezione sono sui 105\,847 voli con decollo in Francia continentale e registrati a 1~Hz.
+La pulizia ha quattro parti, in quest'ordine:
+\begin{itemize}
+\item sceglie i voli dal catalogo;
+\item converte le posizioni in metri;
+\item toglie i fix sbagliati;
+\item sceglie i voli da studiare.
+\end{itemize}
+I voli da studiare si scelgono alla fine perché questa scelta guarda la traccia, e deve giudicare quella già pulita: togliere i fix sbagliati apre dei buchi, e tagliare i tratti a terra ne chiude altri.
+Dove non è detto altro, le percentuali di questa sezione sono sui \cleanStudy{} voli da studiare.
 
+\paragraph{Scelta dal catalogo.}
 \begin{enumerate}
 \item \textbf{Solo voli in Francia continentale.} Il catalogo dà il dipartimento del decollo. Teniamo 01--95 senza la Corsica (20, 2A, 2B).
-  Fuori restano i voli all'estero e oltremare (per esempio La Réunion).
-\item \textbf{Fix validi.} Si scartano i fix con flag V (il GPS non ha una posizione) e le righe illeggibili.
-  Capita nel $6.6\%$ dei voli.
-\item \textbf{Tempo in avanti.} Un fix resta solo se il suo istante viene dopo quello dell'ultimo fix tenuto.
-  Toglie i fix ripetuti e i ritorni indietro dell'orologio, presenti nell'$8.4\%$ dei voli.
-  L'istante di un fix è l'ora UTC al secondo, il tempo universale (in Francia l'ora locale è UTC+1 d'inverno e UTC+2 d'estate).
-  La data è scritta una sola volta, nell'intestazione del file.
-\item \textbf{Salti del GPS.} Un fix si scarta se, per raggiungerlo dall'ultimo fix tenuto, serve una velocità sopra i 50~m/s (180~km/h, più di qualunque parapendio sul suolo).
-  Tocca il $6.1\%$ dei voli, e solo 6 perdono più del $5\%$ dei fix.
-\item \textbf{Tratti a terra.} All'inizio e alla fine il logger spesso registra il pilota fermo: attesa al decollo, logger acceso dopo l'atterraggio.
-  Teniamo il volo dalla prima all'ultima finestra di 20~s in cui il pilota si sposta a più di 2~m/s.
-  Tocca il $94.7\%$ dei voli, ma a metà di loro toglie meno dello $0.3\%$ della traccia.
+  I voli all'estero e oltremare (per esempio La Réunion) non li studiamo, ma passano dalla stessa pulizia dei fix e restano come possibili vicini, per dire se un pilota ha volato da solo.
 \end{enumerate}
 
-Infine le posizioni passano in metri con la proiezione Lambert-93 (appendice~\ref{app:lambert}), arrotondate al metro.
-Come quota usiamo quella GPS, perché è più accurata in termini assoluti: la barometrica dipende dalla pressione del giorno e dalla taratura del logger.
-Dove c'è, la pulizia tiene anche la quota barometrica; manca (vale zero) nel $22\%$ dei voli a 1~Hz.
+\paragraph{Conversione in metri.}
+\begin{enumerate}
+\setcounter{enumi}{1}
+\item \textbf{Coordinate euclidee: (lat, long) $\to (x, y)$.} Il GPS dà latitudine e longitudine, in gradi. Le trasformiamo in due coordinate $x$ e $y$ in metri su un piano, con la proiezione Lambert-93 (appendice~\ref{app:lambert}).
+  La terza coordinata, $z$, è la quota GPS, perché è più accurata in termini assoluti.
+  Dove c'è, teniamo anche la quota barometrica; manca (vale zero) nel $\cleanNoBaroPct\%$ dei voli.
+\end{enumerate}
 
-\paragraph{Cadenza.}
-Diciamo che un volo è registrato a 1~Hz, cioè con un fix al secondo, se ha un fix in almeno il $90\%$ dei secondi fra il primo e l'ultimo fix tenuto.
-Vale per il $60.8\%$ dei voli tenuti.
-Il logger a volte salta qualche secondo. Non riempiamo questi buchi e non scartiamo i voli che li hanno.
-Buchi oltre il minuto ci sono solo nel $1.9\%$ dei voli a 1~Hz.
+\paragraph{Pulizia dei fix.}
+Questi quattro passaggi tolgono fix, non voli. Un volo si scarta solo se alla fine non ne resta una traccia utile: succede a \cleanDropped{} voli.
+\begin{enumerate}
+\setcounter{enumi}{2}
+\item \textbf{Fix validi.} Si scartano i fix con flag V (il GPS non ha una posizione) e le righe illeggibili.
+  Capita nel $\cleanInvalidPct\%$ dei voli.
+\item \textbf{Tempo in avanti.} Un fix resta solo se il suo istante viene dopo quello dell'ultimo fix tenuto.
+  Toglie i fix ripetuti e i ritorni indietro dell'orologio, presenti nell'$\cleanTimePct\%$ dei voli.
+  L'istante di un fix è l'ora UTC al secondo, il tempo universale (in Francia l'ora locale è UTC+1 d'inverno e UTC+2 d'estate).
+  La data viene dal nome del file.
+\item \textbf{Salti del GPS.} Un fix si scarta se, per raggiungerlo dall'ultimo fix tenuto, serve una velocità sopra i \cleanMaxSpeed~m/s (\cleanMaxSpeedKmh~km/h, più di qualunque parapendio sul suolo).
+  Tocca il $\cleanJumpPct\%$ dei voli, e solo \cleanJumpLossFlights{} perdono più del $\cleanJumpLoss\%$ dei fix.
+\item \textbf{Tratti a terra.} All'inizio e alla fine il logger spesso registra il pilota fermo: attesa al decollo, logger acceso dopo l'atterraggio.
+  Teniamo il volo dalla prima all'ultima finestra di \cleanGroundWindow~s in cui il pilota si sposta a più di \cleanGroundSpeed~m/s.
+  Tocca il $\cleanGroundPct\%$ dei voli, ma a metà di loro toglie meno dello $\cleanGroundMedian\%$ della traccia.
+\end{enumerate}
+
+\phantomsection
+\paragraph{Cadenza e buchi.}
+\label{par:cadenza}
+Le ultime due regole scelgono i voli da studiare. Gli altri restano nei dati puliti, come possibili vicini.
+\begin{enumerate}
+\setcounter{enumi}{6}
+\item \textbf{Voli a 1~Hz.} Diciamo che un volo è registrato a 1~Hz, cioè con un fix al secondo, se ha un fix in almeno il $\cleanOneHzShare\%$ dei secondi fra il primo e l'ultimo fix tenuto.
+  Vale per \cleanOneHz{} voli, il $\cleanOneHzOfKept\%$ di quelli che hanno superato i sei passaggi della pulizia descritti sopra.
+\item \textbf{Nessun buco oltre il minuto.} Fra due fix tenuti non devono passare più di \cleanMaxGap~s. In un buco più lungo il pilota può cambiare fase senza che lo vediamo.
+  Toglie \cleanGap{} voli, il $\cleanGapPct\%$ di quelli a 1~Hz.
+\end{enumerate}
+I buchi più corti restano come sono: non li riempiamo.
 
 \begin{center}
 \begin{tabular}{lr}
 \toprule
 voli & numero \\
 \midrule
-tracce IGC di parapendio & 186\,052 \\
-decollo in Francia continentale & 174\,841 \\
-tenuti dopo la pulizia & 174\,195 \\
-\quad di cui registrati a 1~Hz & 105\,847 \\
+tracce IGC di parapendio & \cleanRaw \\
+decollo in Francia continentale & \cleanFrance \\
+tenuti dopo la pulizia & \cleanKept \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -67,6 +97,59 @@ tenuti dopo la pulizia & 174\,195 \\
 Il codice è \texttt{clean/clean.py}, e ogni passaggio ha un test in \texttt{clean/test\_clean.py}.
 
 \section{Terreno}
+Dividiamo il terreno in quattro classi secondo la quota, con le soglie di Hernández-Aguayo, Cristelli e Benzaquen (arXiv:2608.00241, eq.~1).
+
+\begin{enumerate}
+\item \textbf{Classe di un punto del terreno.} Per ogni cella da 25~m del modello IGN (appendice~\ref{app:dem}) prendiamo la quota media del quadrato di $\terrainSquare \times \terrainSquare$~km centrato su di lei: sotto \terrainPlainsMax~m è pianura, fra \terrainPlainsMax{} e \terrainHillsMax~m collina, fra \terrainHillsMax{} e \terrainLowMax~m bassa montagna, da \terrainLowMax~m in su alta montagna (figura~\ref{fig:terreno}).
+  Usiamo la media del quadrato e non la quota della singola cella da 25~m perché la classe deve descrivere la zona: un fondovalle stretto in mezzo alle Alpi non è pianura.
+  La media si fa sulle celle da 25~m del quadrato che hanno una quota. Se sono meno di metà, la cella da 25~m al centro resta senza classe: conosciamo troppo poco dei suoi dintorni.
+\item \textbf{Classe di un fix.} È quella della cella da 25~m in cui cade. I fix in mare, oltre confine o su una cella da 25~m senza classe non ne hanno una ($\terrainFixesNone\%$), ma contano nel totale del volo.
+\item \textbf{Classe di un volo.} È quella di almeno l'$\terrainShare\%$ dei suoi fix. Se nessuna ci arriva, il volo è misto.
+\end{enumerate}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.62\textwidth]{fig/terrain.pdf}
+\caption{La classe di ogni punto della Francia continentale, in coordinate Lambert-93. In grigio dove non c'è una classe: mare, estero e celle da 25~m per cui più di metà del quadrato di \terrainSquare~km attorno non ha una quota.}
+\label{fig:terreno}
+\end{figure}
+
+La tabella~\ref{tab:celle} dice che percentuale delle celle da 25~m cade in ogni classe, la tabella~\ref{tab:soglie} quanti voli.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lr}
+\toprule
+terreno & percentuale \\
+\midrule
+pianura & $\terrainCellsPlains\%$ \\
+collina & $\terrainCellsHills\%$ \\
+bassa montagna & $\terrainCellsLow\%$ \\
+alta montagna & $\terrainCellsHigh\%$ \\
+senza classe & $\terrainCellsNone\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Le \terrainCells{} celle da 25~m con una quota IGN, per classe. Una cella da 25~m è senza classe quando più di metà del quadrato di \terrainSquare~km attorno a lei non ha una quota.}
+\label{tab:celle}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\input{tables/terrain_thresholds.tex}
+\caption{I \cleanStudy{} voli da studiare (registrati a 1~Hz e senza buchi oltre il minuto, \hyperref[par:cadenza]{paragrafo \emph{Cadenza e buchi}}, sezione~\ref{sec:pulizia}) per classe, al variare della percentuale minima di fix richiesta a un volo. Usiamo l'$\terrainShare\%$; la durata mediana è quella dei voli con questa soglia.}
+\label{tab:soglie}
+\end{table}
+
+Con la soglia dell'$\terrainShare\%$ il $\terrainMixed\%$ dei voli è misto. Le due classi più frequenti di un volo misto sono quasi sempre collina e bassa montagna ($\terrainMixedHillsLow\%$ dei casi) o bassa e alta montagna ($\terrainMixedLowHigh\%$).
+I voli misti sono anche più lunghi: chi vola di più attraversa più terreni.
+Una soglia più bassa lascia meno voli misti, ma le classi diventano meno pulite.
+
+Il lato del quadrato è una scelta nostra. Su un campione di 17\,414 voli, di ogni cadenza, i misti sono il $52\%$ con 5~km, il $46\%$ con 10~km e il $33\%$ con 20~km; i voli che passano da una classe a un'altra, senza contare i misti, sono al più l'$1.6\%$.
+
+Il codice è \texttt{terrain/terrain.py}, con i test in \texttt{terrain/test\_terrain.py}.
+
 \section{Fasi del volo}
 \section{Moto e terreno}
 \section{Creste}
@@ -102,6 +185,30 @@ I riferimenti sono questi.
 \item Forma della Terra: l'ellissoide GRS80 (datum RGF93, che differisce dal WGS84 dei GPS di pochi centimetri).
 \end{itemize}
 
+\paragraph{La formula.}
+Sul cono srotolato un punto ha coordinate polari: la distanza $\rho$ dal vertice, che dipende solo dalla latitudine, e l'angolo $\theta$ dal meridiano centrale, proporzionale alla longitudine. Da queste si passa a $x$ e $y$, con gli angoli in radianti:
+\[
+\begin{aligned}
+x &= 700\,000 + \rho(\varphi)\,\sin\theta, \\
+y &= 6\,600\,000 + \rho(\varphi_0) - \rho(\varphi)\,\cos\theta,
+\end{aligned}
+\qquad
+\theta = n\,(\lambda - \lambda_0),
+\qquad
+\rho(\varphi) = \frac{r(\varphi_1)}{n}\; e^{\,n\,[\psi(\varphi_1) - \psi(\varphi)]}.
+\]
+Qui $r(\varphi)$ è il raggio del parallelo alla latitudine $\varphi$, e $\psi(\varphi)$ è la latitudine riscalata in modo che la carta conservi gli angoli:
+\[
+r(\varphi) = \frac{a\cos\varphi}{\sqrt{1 - \epsilon^2\sin^2\varphi}},
+\qquad
+\psi(\varphi) = \operatorname{artanh}(\sin\varphi) - \epsilon\,\operatorname{artanh}(\epsilon\sin\varphi),
+\]
+con $a = 6\,378\,137$~m (semiasse maggiore) ed $\epsilon = 0.0818$ (eccentricità) dell'ellissoide GRS80.
+La costante $n$ dice quanto è aperto il cono, e si ricava chiedendo che le lunghezze siano esatte su entrambi i paralleli standard:
+\[
+n = \frac{\ln r(\varphi_1) - \ln r(\varphi_2)}{\psi(\varphi_2) - \psi(\varphi_1)} \simeq 0.7256.
+\]
+
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{fig/lambert.pdf}
@@ -116,9 +223,9 @@ Fra i due paralleli il cono passa dentro la Terra e accorcia, fuori passa fuori 
 \begin{center}
 \begin{tabular}{lccccc}
 \toprule
-latitudine & $42.5^\circ$ & $44^\circ$ & $46.5^\circ$ & $49^\circ$ & $51^\circ$ \\
+latitudine & \cleanLambertLatitudes \\
 \midrule
-$k-1$ (m per km) & $+1.5$ & $0$ & $-1.0$ & $0$ & $+2.3$ \\
+$k-1$ (m per km) & \cleanLambertScale \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -168,13 +275,16 @@ La conversione non cambia i valori: su 12 tasselli presi a caso, confrontati cel
 \paragraph{Valori anomali.}
 Alcune griglie IGN contengono quote sbagliate non marcate come mancanti.
 In 41 tasselli ci sono celle sotto i $-20$~m, fino a $-1277$~m in un tassello dei Pirenei: le trattiamo come mancanti.
+Anche il mare e le zone oltre confine non sono marcati come mancanti: hanno quota 0. Trattiamo quindi come mancante ogni cella a quota 0.
+Un tassello a cavallo di più dipartimenti compare in più archivi, a volte in edizioni diverse (53 tasselli, fino a 59~m di differenza su una cella ma meno di 1~m su una media di 5~km): ne usiamo una sola.
 La quota più alta è 4\,778~m, nel tassello del Monte Bianco (la cima è a 4\,808~m, ma una cella di 25~m dà una quota media).
 
 \section{Come sono fatti i dati puliti}
 \label{app:dati}
 La pulizia scrive due tabelle (formato Parquet).
 La prima, \texttt{flights.parquet}, ha una riga per ogni file grezzo, anche per quelli scartati: quanti fix restano dopo ogni passaggio, cadenza, ora di partenza, durata e verdetto.
-La tabella~\ref{tab:flights} ne mostra quattro, uno per caso: un volo a 1~Hz, uno registrato ogni 5~s, uno fuori dalla Francia (non letto, quindi senza conteggi) e uno che non si muove mai.
+La tabella~\ref{tab:flights} ne mostra quattro, uno per caso: un volo a 1~Hz, uno registrato ogni 5~s, uno fuori dalla Francia (senza conteggi: sta nella tabella \texttt{flights\_abroad.parquet}, fatta allo stesso modo) e uno \texttt{never moves}.
+Quest'ultimo verdetto vuol dire che nessuna finestra di \cleanGroundWindow~s mostra movimento: il pilota è rimasto fermo oppure, come qui, il logger scrive troppo di rado (un fix ogni 60~s).
 
 \begin{table}[ht]
 \centering
