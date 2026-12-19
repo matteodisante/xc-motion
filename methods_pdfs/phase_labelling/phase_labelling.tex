@@ -1,0 +1,479 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[italian]{babel}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,tabularx,xcolor,listings,enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlist{itemsep=2pt,topsep=2pt}
+
+\definecolor{climb}{HTML}{1BAF7A}
+\definecolor{search}{HTML}{EB6834}
+\definecolor{transition}{HTML}{2A78D6}
+\newcommand{\sal}{\textcolor{climb}{\textbf{climb}}}
+\newcommand{\ric}{\textcolor{search}{\textbf{search}}}
+\newcommand{\tra}{\textcolor{transition}{\textbf{transition}}}
+\newcommand{\Xstr}{X^{\mathrm{str}}}
+\newcommand{\Xvz}{X^{\mathrm{vz}}}
+\newcommand{\Xcurv}{X^{\mathrm{curv}}}
+\newcommand{\f}[1]{\texttt{\detokenize{#1}}}
+
+\lstset{language=Python, basicstyle=\ttfamily\scriptsize, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, commentstyle=\color{gray}, stringstyle=\color{gray}, keywordstyle=\bfseries,
+  frame=leftline, framesep=6pt, rulecolor=\color{gray}, xleftmargin=10pt, aboveskip=6pt, belowskip=6pt, breaklines=true}
+
+\input{numbers.tex}
+\input{timing.tex}
+\input{checks.tex}
+\input{../../report/numbers/clean.tex}
+
+\title{Come dividiamo un volo in fasi}
+\author{Nota di metodo}
+\date{19 dicembre 2026}
+
+\begin{document}
+\maketitle
+
+\section{In breve}
+
+Un volo di parapendio alterna tre fasi. In \tra{} il pilota plana dritto e scende. In \sal{} gira in tondo dentro una termica, cioè una colonna d'aria che sale, e guadagna quota. In \ric{} gira da una parte e dall'altra, in cerca di una termica. Vogliamo sapere, secondo per secondo, in che fase è il pilota (figura~\ref{fig:volo}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.74\textwidth]{flight.pdf}
+\caption{Diciassette minuti di un volo vero. A sinistra la traccia vista dall'alto, colorata con le fasi. A destra, dall'alto in basso: la quota; la virata, cioè di quanto cambia la direzione in un secondo (fascia grigia: virata debole); le tre variabili binarie (scuro = 1). Le ultime tre righe sono le fasi: come escono dall'inferenza (Viterbi), dopo un'ultima pulizia (il voto) e secondo il codice di Vilpellet. Viterbi e il voto sono spiegati nelle sezioni~\ref{sec:inferenza} e~\ref{sec:voto}. Il risultato nostro è \guillemotleft dopo il voto\guillemotright.}
+\label{fig:volo}
+\end{figure}
+
+Nessuno ha segnato le fasi a mano. Le ricaviamo dalla traccia con un modello probabilistico, l'\emph{hidden Markov model} (HMM), come Vilpellet, Darmon e Benzaquen~\cite{vilpellet2026}. I passi sono tre:
+\begin{center}
+\begin{tikzpicture}[>={Stealth[length=2mm]}, every node/.style={font=\small, align=center}, box/.style={draw=gray, rounded corners=2pt, minimum height=10mm, inner sep=5pt}, azione/.style={box, fill=black!7}]
+\node[box] (v) at (0,0) {tracce\\dei voli};
+\node[azione] (q) at (2.9,0) {\textbf{1. variabili}\\tre, binarie};
+\node[box] (s) at (6.1,0) {un simbolo\\al secondo};
+\node[azione] (t) at (6.1,-1.9) {\textbf{2. training}\\su tutti i voli insieme};
+\node[box] (m) at (10.1,-1.9) {il modello: 3 tabelle,\\29 numeri liberi};
+\node[azione] (i) at (10.1,0) {\textbf{3. inferenza}\\un volo alla volta};
+\node[box] (f) at (13.4,0) {fasi di\\ogni volo};
+\path[->] (v) edge (q) (q) edge (s) (s) edge (t) (t) edge (m) (m) edge (i) (s) edge (i) (i) edge (f);
+\end{tikzpicture}
+\end{center}
+\begin{enumerate}
+\item \textbf{Variabili} (\f{src/phases/variables.py}). A ogni secondo $t$ calcoliamo tre variabili binarie (1 = sì, 0 = no): il pilota va dritto ($\Xstr_t$)? sale ($\Xvz_t$)? gira sempre dallo stesso lato ($\Xcurv_t$)? Insieme formano il \emph{simbolo} $s_t$ di quel secondo, che è l'osservazione data al modello.
+\item \textbf{Training} (\f{src/phases/train.py}). Il modello guarda tutti i voli insieme e impara una sola serie di numeri, uguale per tutti: quali simboli dà ogni fase, e quanto è probabile passare da una fase all'altra.
+\item \textbf{Inferenza} (\f{src/phases/label.py}). Con quei numeri ormai fissi, si prende un volo alla volta e si sceglie la sua sequenza di fasi più probabile.
+\end{enumerate}
+
+\textbf{Perché non basta il training?} Perché dà il modello, non le fasi. Alla fine del training sappiamo, per esempio, che in climb il pilota quasi sempre sale e gira da un lato. Non c'è scritto da nessuna parte che il volo 123 è in climb dal secondo 300 al 620: questo lo dice l'inferenza.
+
+\textbf{Perché serve un modello?} Perché le tre variabili di un secondo, da sole, sono ambigue. Un pilota in climb può smettere di salire per qualche secondo senza aver cambiato fase. L'HMM guarda anche i secondi prima e dopo.
+
+\textbf{Stato.} Il codice è scritto e i test passano, ma il training su tutti i voli non è ancora stato fatto. Le soglie sono misurate su tutti i voli. Le altre prove in questa nota sono su \chFlights{} voli presi a caso, e gli esempi sul volo della figura~\ref{fig:volo}. Restano aperte due scelte, da fare dopo aver letto: quanto deve essere lungo il voto (sezione~\ref{sec:voto}) e quale regola usare per \guillemotleft gira da un lato\guillemotright{} (sezione~\ref{sec:differenze}).
+
+\section{Come funziona un HMM}
+
+\subsection{Le fasi: una catena}
+
+Prima ipotesi dell'HMM: la fase al secondo dopo dipende solo dalla fase di adesso, non da quelle prima. È la proprietà di Markov, da cui viene il nome. La probabilità di passare in un secondo dalla fase $i$ alla fase $j$ è un numero fisso, $a_{ij}$. La tabella di questi numeri si chiama \emph{matrice di transizione} (il nome non c'entra con la fase transition). Con tre fasi (1 = climb, 2 = search, 3 = transition) i numeri sono nove:
+\begin{center}
+\begin{tikzpicture}[scale=0.82, >={Stealth[length=2mm]}, every node/.style={font=\footnotesize}, st/.style={circle, draw=#1, fill=#1!12, line width=1pt, minimum size=14.5mm, inner sep=0pt}]
+\node[st=climb] (S) at (0,0) {climb};
+\node[st=search] (R) at (4.6,0) {search};
+\node[st=transition] (T) at (9.2,0) {transition};
+\path[->, gray!70!black] (S) edge[loop left] node[left]{$a_{11}$} (S) (R) edge[loop above] node[above]{$a_{22}$} (R) (T) edge[loop right] node[right]{$a_{33}$} (T)
+ (S) edge[bend left=12] node[above]{$a_{12}$} (R) (R) edge[bend left=12] node[below]{$a_{21}$} (S)
+ (R) edge[bend left=12] node[above]{$a_{23}$} (T) (T) edge[bend left=12] node[below]{$a_{32}$} (R)
+ (S) edge[bend left=50] node[above]{$a_{13}$} (T) (T) edge[bend left=42] node[below]{$a_{31}$} (S);
+\end{tikzpicture}
+\end{center}
+Le frecce che escono da una fase sommano a 1, perché al secondo dopo il pilota è per forza in una delle tre. La probabilità di restare dove si è ($a_{11}$, $a_{22}$, $a_{33}$) è vicina a 1, perché le fasi durano. Se vale 0.99, a ogni secondo c'è l'1\% di probabilità di uscire, e la fase dura in media $1/(1-0.99)=100$~s.
+
+Serve anche la probabilità $\pi_i$ che il volo cominci nella fase $i$ (\emph{distribuzione iniziale}).
+
+\subsection{I simboli: quello che si vede}
+
+La fase non si vede: è \emph{hidden}, nascosta. Si vede il simbolo. Ogni fase produce i simboli con probabilità sue: $b_i(s)$ è la probabilità di vedere il simbolo $s$ quando la fase è $i$ (\emph{probabilità di emissione}).
+
+Seconda ipotesi: se si conosce la fase di un secondo, il suo simbolo non dipende da nient'altro, nemmeno dai simboli vicini. Per i nostri simboli non è del tutto vero, e se ne vede l'effetto nella sezione~\ref{sec:voto}.
+
+Il modello è tutto qui: tre tabelle di probabilità, $\pi$, $a$ e $b$. Nel codice si chiamano \f{start}, \f{move} ed \f{emit}. La sezione~\ref{sec:imparato} ne mostra due con i numeri imparati da un volo vero.
+
+\subsection{Quanto è probabile una sequenza di fasi}
+
+Chiamiamo $q_t$ la fase e $s_t$ il simbolo al secondo $t$. Per un volo di $n$ secondi si moltiplicano le probabilità di ciò che succede: la fase iniziale e il suo simbolo, poi a ogni secondo un passaggio e un simbolo. I simboli sono quelli osservati, quindi fissi: si confrontano fasi diverse per gli stessi simboli.
+\begin{equation}
+P(q_1\dots q_n,\ s_1\dots s_n)=\pi_{q_1}\,b_{q_1}(s_1)\ \prod_{t=2}^{n} a_{q_{t-1}q_t}\,b_{q_t}(s_t)
+\label{eq:prob}
+\end{equation}
+
+\textbf{Un esempio di 8 secondi.} Per semplicità ci sono solo due fasi, climb (C) e transition (T), e due simboli: 1 se il pilota sale, 0 se scende. I numeri del modello li scegliamo noi:
+\begin{itemize}
+\item da un secondo all'altro si resta nella stessa fase con probabilità 0.9, si cambia con 0.1;
+\item in climb si vede 1 con probabilità 0.9 (e 0 con 0.1); in transition si vede 1 con probabilità 0.2 (e 0 con 0.8);
+\item all'inizio le due fasi sono ugualmente probabili.
+\end{itemize}
+Il pilota mostra i simboli della seconda riga. Le ultime due righe sono quello che ne ricava il modello, e le spieghiamo subito sotto.
+\begin{center}
+\begin{tabular}{lcccccccc}
+\toprule
+secondo & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8\\
+\midrule
+simbolo & 1 & 1 & 0 & 1 & 1 & 0 & 0 & 0\\
+\midrule
+sequenza più probabile & \toyPath\\
+probabilità di essere in climb & \toyProb\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Inferenza: scegliere le fasi, se il modello è noto}
+\label{sec:inferenza}
+
+Si sceglie la sequenza di fasi con la probabilità~\eqref{eq:prob} più alta. Nell'esempio è C\,C\,C\,C\,C\,T\,T\,T.
+
+Al secondo 3 il pilota scende, eppure il modello resta in climb. Per capire perché, confrontiamo due sequenze uguali in tutto tranne che nel secondo 3. Cambiano solo tre fattori della~\eqref{eq:prob}: il passaggio dal secondo 2 al 3, il simbolo 0, il passaggio dal 3 al 4.
+\begin{align*}
+\text{C\,C\,C:}&\quad 0.9\times0.1\times0.9=\toyStay & \text{C\,T\,C:}&\quad 0.1\times0.8\times0.1=\toyLeave
+\end{align*}
+Restare in climb è \toyRatio{} volte più probabile: conviene accettare un simbolo strano piuttosto che due cambi di fase. Dal secondo 6, invece, gli 0 continuano e il modello passa a transition. \textbf{Un HMM cambia fase quando l'evidenza dura, non per un simbolo isolato.}
+
+In 8 secondi con due fasi le sequenze possibili sono $2^8=256$ e si possono provare tutte. In un volo vero sono troppe. L'algoritmo di \textbf{Viterbi} trova la stessa risposta percorrendo il volo una volta sola (\f{best_path} in \f{hmm.py}, appendice~\ref{app:viterbi}).
+
+\subsection{Training: trovare il modello}
+\label{sec:training}
+
+Nell'esempio i numeri del modello li abbiamo scelti noi. Per i voli veri vanno trovati, e c'è un circolo: con le fasi note basterebbe contare per avere le tabelle; con le tabelle note si potrebbero calcolare le fasi. Non abbiamo né le une né le altre.
+
+L'algoritmo di \textbf{Baum--Welch} ne esce partendo da tabelle approssimative e ripetendo due mosse.
+
+\textbf{Mossa 1: quanto è probabile ogni fase a ogni secondo}, con le tabelle attuali (\emph{probabilità a posteriori}). Qui non si sceglie una sequenza: si tiene conto di tutte. La probabilità di essere in climb al secondo 3 è la somma delle probabilità~\eqref{eq:prob} di tutte le sequenze che al secondo 3 sono in climb, divisa per la somma di quelle di tutte le sequenze. Nell'esempio viene 0.61 (ultima riga della tabella). Anche qui c'è un modo rapido per non elencarle tutte (\f{forward} e \f{backward} in \f{hmm.py}, appendice~\ref{app:training}).
+
+\textbf{Mossa 2: contare}, dando a ogni secondo il peso della sua probabilità. Il secondo 3 conta 0.61 per climb e 0.39 per transition. Nell'esempio:
+\begin{itemize}
+\item secondi di climb in tutto: \toySeconds{} (la somma dell'ultima riga, prima di arrotondarla);
+\item secondi di climb con simbolo 1: \toyUp{} (la stessa somma, solo sui secondi 1, 2, 4 e 5);
+\item quindi la nuova probabilità di vedere 1 in climb è $\toyUp/\toySeconds=\toyEmitNew$. Prima era 0.90.
+\end{itemize}
+Allo stesso modo si contano i passaggi da una fase all'altra e le fasi iniziali. Con molti voli si sommano i conteggi di tutti, e poi si fa la divisione.
+
+Con le tabelle nuove si ricomincia dalla mossa 1. A ogni giro la probabilità che il modello dà ai simboli osservati, che si chiama \emph{verosimiglianza}, non scende mai~\cite{rabiner1989}. Ci si ferma quando le tabelle non cambiano quasi più.
+
+\textbf{Due cose da sapere sul training.} Primo: non dà un nome alle fasi, per lui sono 1, 2 e 3. Secondo: non trova per forza il modello migliore in assoluto, si ferma al migliore nei dintorni del punto di partenza. Per questo la partenza conta (sezione~\ref{sec:nostro}).
+
+\section{Dalla traccia ai simboli}
+
+\subsection{Un fix al secondo}
+Usiamo i \cleanStudy{} voli da studiare: 1~Hz, nessun buco oltre \cleanMaxGap~s. Il modello avanza di un secondo alla volta, quindi i secondi mancanti vanno riempiti. Sono pochi: lo \missAll\% del totale, e il \missNone\% dei voli non ne ha. Li mettiamo sulla retta fra i due fix vicini (\f{on_every_second}). Lo facciamo solo qui; i dati puliti restano come sono.
+
+\textbf{Perché la retta e non una spline.} Abbiamo provato anche una spline cubica: una curva che passa per tutti i fix, fatta di un polinomio di terzo grado fra un fix e il successivo, con velocità e accelerazione continue. In un giro segue l'arco, mentre la retta lo taglia. La prova è su \holeFlights{} voli senza secondi mancanti, di cui quindi conosciamo la traccia intera. Abbiamo tolto \cleanMaxGap~s ogni 100, molto più di quanto manca nei voli veri, e li abbiamo riempiti nei due modi. Con la retta cambia fase il \holeLine\% dei secondi, con la spline il \holeSpline\%; in climb, il \holeLineClimb\% e il \holeSplineClimb\%. La spline è migliore, ma la differenza è di pochi punti anche in questo caso estremo. Nei voli veri i secondi mancanti sono molti meno, e così la differenza. Teniamo la retta: è più semplice ed è già efficace.
+
+\subsection{La virata}
+La virata $\theta_t$ è la velocità angolare del pilota, in rad/s: di quanto cambia la sua direzione in un secondo. Sia $\varphi(t,t')$ la direzione dello spostamento orizzontale fra i secondi $t$ e $t'$. Confrontiamo la direzione degli ultimi \phTurnStep~s con quella dei prossimi \phTurnStep~s:
+\begin{equation}
+\theta_t=\frac{\varphi(t,\,t+\phTurnStep)-\varphi(t-\phTurnStep,\,t)}{\phTurnStep~\text{s}}
+\label{eq:turn}
+\end{equation}
+La differenza fra le due direzioni si prende fra $-\pi$ e $\pi$. La virata è positiva a sinistra e negativa a destra.
+\lstinputlisting{code/turn_rate.py}
+
+\subsection{Le tre variabili binarie}
+\label{sec:variabili}
+Sono quelle di Vilpellet~\cite{vilpellet2026}, con i suoi simboli. Ognuna vale 1 (sì) o 0 (no) e riassume una finestra $W_t$ di \phWindow~s centrata sul secondo $t$.
+\begin{itemize}
+\item $\Xstr_t$, \textbf{dritto} (\f{straight}). Vale 1 se la virata è debole, $|\theta_u|<\theta^*=\phTurnMax$~rad/s, in almeno il \phShare\% dei secondi $u$ della finestra, cioè in \phStraightMin{} su \phWindow.
+\item $\Xvz_t$, \textbf{sale} (\f{rising}). Vale 1 se la velocità verticale media nella finestra è positiva. Equivale a dire che alla fine della finestra il pilota è più alto che all'inizio: $z(t+\phHalf)>z(t-\phHalf)$.
+\item $\Xcurv_t$, \textbf{gira da un lato} (\f{one_way}). Si prendono le \phStrongest{} virate più forti della finestra, cioè quelle con $|\theta_u|$ più grande. Vale 1 se almeno il \phShare\% di queste, cioè \phStrongestMin{} su \phStrongest, ha lo stesso segno.
+\end{itemize}
+Nel codice le soglie sono costanti in testa al file: \f{WINDOW} = \phWindow, \f{TURN_MAX} = \phTurnMax, \f{SHARE} = 0.9, \f{STRONGEST} = \phStrongest, \f{TURN_STEP} = \phTurnStep.
+\lstinputlisting{code/three_variables.py}
+I primi e gli ultimi \phFirst~s di un volo non hanno una finestra completa: non hanno né simbolo né fase.
+
+\subsection{Il simbolo}
+Tre variabili binarie hanno $2^3=8$ combinazioni. Le numeriamo da 0 a 7:
+\begin{equation}
+s_t=4\,\Xstr_t+2\,\Xvz_t+\Xcurv_t
+\end{equation}
+Il simbolo tipico di climb è il 3, cioè $(\Xstr,\Xvz,\Xcurv)=(0,1,1)$; quello di transition è il 4, cioè $(1,0,0)$. Ogni fase ha una probabilità per ciascuno degli 8 simboli. Non supponiamo che le tre variabili siano indipendenti fra loro: il modello impara le combinazioni.
+
+\subsection{Le soglie, e come sono state scelte}
+\label{sec:soglie}
+Vilpellet stima dai dati solo $\theta^*$; scrive che la finestra e il \phShare\% sono fissati a mano~\cite{vilpellet2026,stage2025}. Noi abbiamo chiesto a tutti i \cleanStudy{} voli da studiare che cosa dicono di ogni soglia (\f{thresholds.py}).
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+soglia & valore & da dove viene\\
+\midrule
+virata debole, $\theta^*$ & \phTurnMax~rad/s & \textbf{dai nostri dati}; è uguale a quella di Vilpellet\\
+finestra $W_t$ & \phWindow~s & di Vilpellet; \textbf{i nostri dati la confermano}: contiene un giro, che dura in mediana \foundCircle~s\\
+quota di accordo & \phShare\% & di Vilpellet; \textbf{i nostri dati la confermano} per $\Xcurv$, per $\Xstr$ non dicono nulla\\
+velocità verticale & 0 m/s & dal significato: separa chi sale da chi scende\\
+virate più forti & \phStrongest{} su \phWindow & dal codice di Vilpellet; serve a ignorare le virate deboli, il cui segno è spesso solo rumore\\
+passo della virata & \phTurnStep~s & scelta nostra: in 1~s il pilota fa circa 10~m, e l'errore del GPS, di qualche metro, sembrerebbe una virata; un passo lungo perderebbe i giri stretti\\
+voto (sezione~\ref{sec:voto}) & \phVote~s per lato & dal codice di Vilpellet\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.94\textwidth]{thresholds.pdf}
+\caption{Le due misure su tutti i voli da studiare. A sinistra la densità di $|\theta|$ (grigio: istogramma; nero: lisciato); la linea arancione è il flesso, cioè $\theta^*$. A destra quanto dura un giro completo; la linea arancione è la mediana.}
+\label{fig:soglie}
+\end{figure}
+
+\textbf{$\theta^*$: il flesso.} È la regola di Vilpellet, rifatta sui nostri voli (figura~\ref{fig:soglie}, a sinistra). Vicino a zero ci sono le piccole oscillazioni del volo dritto, e la densità di $|\theta|$ scende in fretta. Più in là ci sono i giri in termica, che la tengono alta: lì la curva passa da convessa a concava. $\theta^*$ è quel flesso. Lo troviamo a \foundTurn~rad/s. La precisione però non è alta: l'istogramma va lisciato, e cambiando la larghezza della gaussiana da 0.01 a 0.05 rad/s (usiamo \foundSmooth) il flesso si sposta fra \foundTurnLow{} e \foundTurnHigh. Il valore \phTurnMax{} corrisponde a \phTurnMaxDeg° al secondo, cioè a un giro completo in \phCircle~s.
+
+\textbf{La finestra: un giro.} Per dire che il pilota gira da un lato, la finestra deve contenere un giro completo. Da ogni secondo contiamo quanto ci vuole a girare di 360°, se bastano 60~s: in mediana \foundCircle~s (figura~\ref{fig:soglie}, a destra). Anche questa misura è approssimata, perché dipende un po' dal limite di 60~s. Una finestra di 28~s andrebbe bene quanto una di 30; teniamo 30, come Vilpellet.
+
+\textbf{Il \phShare\%: pochi casi in bilico.} Una buona soglia cade dove ci sono poche finestre, così pochi secondi sono in bilico. Per $\Xcurv$ succede: contando quante delle \phStrongest{} virate più forti sono dallo stesso lato, il numero più raro è proprio \sideMin, la nostra soglia. Per $\Xstr$ no: nel \shareAll\% delle finestre le virate deboli sono tutte e \phWindow, e le altre finestre sono sparse in modo quasi uniforme. Lì il \phShare\% resta una convenzione.
+
+\textbf{Le altre tre} (virate più forti, passo, voto) non hanno una regola di questo tipo: senza le fasi vere, i dati non dicono quale valore è giusto. Possiamo però misurare quanto contano.
+
+\textbf{Quanto contano.} Su \chFlights{} voli presi a caso abbiamo spostato una soglia alla volta, rifatto il training e confrontato le fasi. Con i valori in uso si hanno \chPerHour{} fasi all'ora e search occupa il \chSearch\% del tempo.
+\begin{center}
+\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+soglia (in uso) & valori provati & \% di secondi che cambiano & fasi all'ora & \% in search\\
+\midrule
+$\theta^*$ (\phTurnMax) & \moveTurnmax\\
+finestra (\phWindow~s) & \moveWindow\\
+quota di accordo (\phShare\%) & \moveShare\\
+virate più forti (\phStrongest) & \moveStrongest\\
+passo (\phTurnStep~s) & \moveTurnstep\\
+voto (\phVote~s) & \moveVote\\
+\bottomrule
+\end{tabular}
+\end{center}
+Cambia al massimo il \moveMost\% dei secondi. Due cose invece dipendono dalle soglie. La prima è quanto tempo va a search. La seconda, più importante, è \textbf{il numero di fasi, quindi la loro durata: la decide in gran parte il voto}.
+
+\section{Il nostro training}
+\label{sec:nostro}
+
+\subsection{Su quali voli}
+Su tutti i \cleanStudy{} voli da studiare. Poi l'inferenza si fa sugli stessi voli. Di solito si allena il modello su una parte dei dati e lo si prova sull'altra, per due motivi che qui non valgono:
+\begin{itemize}
+\item \emph{contare gli errori.} Servirebbero le fasi vere, e non le abbiamo. Il nostro training è \emph{non supervisionato}: non imita risposte giuste, cerca regolarità nei simboli;
+\item \emph{accorgersi che il modello ha imparato i dati a memoria.} Con 29 numeri e \cleanStudyFixes{} miliardi di fix non può succedere. I numeri liberi sono 2 per $\pi$, 6 per $a$ e 21 per $b$: in ogni gruppo di probabilità che somma a 1, l'ultima è obbligata.
+\end{itemize}
+Basterebbe anche un campione di voli. Usarli tutti però costa solo pochi minuti in più, e non c'è da giustificare quali scegliere. Il modello è uno solo per tutti i terreni, per chi vola solo e per chi vola in gruppo. Così, se le fasi risultano diverse, non è perché le abbiamo misurate con modelli diversi.
+
+\subsection{Da dove parte}
+Da quello che \emph{intendiamo} con le tre fasi, scritto come probabilità che ogni variabile valga 1 (\f{ANSWERS} in \f{train.py}):
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & $\Xstr$ (dritto) & $\Xvz$ (sale) & $\Xcurv$ (un lato)\\
+\midrule
+\sal & \answersClimb\\
+\ric & \answersSearch\\
+\tra & \answersTransition\\
+\bottomrule
+\end{tabular}
+\end{center}
+Sono numeri scelti da noi, solo indicativi. Solo per partire, trattiamo le tre variabili come indipendenti: la probabilità di un simbolo è il prodotto delle tre, con 1 meno il numero della tabella quando la variabile vale 0. La probabilità di restare nella stessa fase è \phStay, quella di passare alle altre due è uguale, e le tre fasi iniziali sono ugualmente probabili. Poi il training può cambiare ogni numero.
+
+Si ferma quando in un giro nessuna probabilità cambia più di \phTolerance. Se dopo \phMaxRounds{} giri non è ancora successo, dà errore e non scrive nessun modello.
+
+\textbf{Perché non provare molte partenze a caso e tenere il modello più verosimile?} Lo abbiamo fatto a novembre~\cite{nota2026}, con 21 partenze. Il più verosimile aveva una fase search dritta per circa metà del tempo: descriveva meglio i simboli, ma non era più quello che intendiamo per search. La verosimiglianza non sa che cosa intendiamo noi. Glielo diciamo con la partenza.
+
+\subsection{Che cosa impara: un esempio vero}
+\label{sec:imparato}
+Queste sono le tabelle imparate da \chFlights{} voli da studiare presi a caso, dopo \chRounds{} giri (\f{checks.py}). Il modello finale avrà la stessa forma, con i numeri di tutti i voli. Tutto è in percentuale, arrotondato: 0 vuol dire meno di mezzo punto.
+
+\begin{center}
+{\small \textbf{Quali simboli dà ogni fase} ($b$, \f{emit})\\[4pt]
+\begin{tabular}{@{}cccc|rrr@{}}
+\toprule
+$s$ & $\Xstr$ & $\Xvz$ & $\Xcurv$ & \sal & \ric & \tra\\
+\midrule
+\learnedEmit
+\bottomrule
+\end{tabular}
+
+\bigskip
+\textbf{Dove si va il secondo dopo} ($a$, \f{move})\\[4pt]
+\begin{tabular}{@{}l|rrr@{}}
+\toprule
+da \textbackslash{} a & \sal & \ric & \tra\\
+\midrule
+\sal & \learnedMoveClimb\\
+\ric & \learnedMoveSearch\\
+\tra & \learnedMoveTransition\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+\textbf{La tabella dei simboli}, letta per colonne:
+\begin{itemize}
+\item climb dà quasi sempre il simbolo 3: non va dritto, sale, gira da un lato. A volte dà il 7, che è un giro largo: sale e gira da un lato, ma piano;
+\item transition dà solo simboli con $\Xstr=1$. Di solito scende (4), a volte sale (6);
+\item search è quello che resta: il pilota non va dritto, ma nemmeno sale girando da un lato.
+\end{itemize}
+\textbf{La tabella dei passaggi}, letta per righe: da climb, il secondo dopo, si è quasi sempre ancora in climb. Con la formula $1/(1-a_{ii})$ le fasi durerebbero in media \learnedLastsClimb~s (climb), \learnedLastsSearch~s (search) e \learnedLastsTransition~s (transition). I \learnedLastsSearch~s di search sono meno della finestra di \phWindow~s, quindi sospetti: il perché è nella prossima sezione.
+
+\section{Dalle probabilità alle fasi}
+
+\subsection{Viterbi, poi un voto}
+\label{sec:voto}
+\f{label.py} trova con Viterbi la sequenza più probabile di ogni volo. Da sola non basta: vicino ai cambi di fase il risultato sfarfalla, cioè salta avanti e indietro in pochi secondi. Nel volo della figura~\ref{fig:volo} dà \exRuns{} fasi in \exMinutes{} minuti, e \exShort{} durano meno di 30~s.
+
+Il motivo è un'ipotesi dell'HMM che i nostri simboli non rispettano. È la seconda: nota la fase, per il modello ogni simbolo è una prova nuova. Ma ogni simbolo riassume \phWindow~s di traccia, e due secondi vicini ne hanno 29 in comune. Lo stesso indizio viene contato fino a 30 volte, e il modello cambia fase troppo facilmente. Da qui vengono anche i \learnedLastsSearch~s di search: vicino ai cambi fra climb e transition il modello infila molte search brevi.
+
+Vilpellet, nel suo codice, rimedia con un voto, e facciamo lo stesso (\f{majority}): ogni secondo prende la fase più frequente fra i \phVote~s prima, sé stesso e i \phVote~s dopo (\phVoteAll{} in tutto). Nello stesso volo le fasi scendono da \exRuns{} a \exVoted, e coincidono con quelle del codice di Vilpellet, con i suoi parametri, sul \exAgree\% dei secondi. Il voto ha un prezzo: cancella anche fasi brevi vere (sezione~\ref{sec:limiti}).
+
+\textbf{Scelta aperta.} \phVote~s per lato è la misura di Vilpellet. Un voto più corto tiene più search brevi, ma anche più sfarfallii. Senza voto le durate delle fasi non sarebbero utilizzabili.
+
+\subsection{Il file di uscita}
+Salviamo una riga per fase, non una per fix (\f{runs}):
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+colonna & significato\\
+\midrule
+\f{flight_id} & il volo\\
+\f{phase} & \f{climb}, \f{search} o \f{transition}\\
+\f{t_start}, \f{t_end} & primo e ultimo secondo della fase, inclusi (l'orologio è quello dei dati puliti)\\
+\bottomrule
+\end{tabular}
+\end{center}
+Dalle righe si ritrova la fase di ogni fix (tranne i primi e gli ultimi \phFirst~s del volo, che non ne hanno): i fix di una fase sono quelli con $\f{t_start}\le t\le\f{t_end}$. Le righe sono pochi milioni invece di \cleanStudyFixes{} miliardi, e la durata è subito pronta: $\f{t_end}-\f{t_start}+1$. Salviamo i secondi e non il numero d'ordine del fix perché il confine può cadere su un secondo mancante.
+
+La prima e l'ultima fase di ogni volo sono tagliate dall'inizio e dalla fine della traccia. Quando misuriamo le durate, vanno escluse.
+
+\section{Quanto dura}
+Tempi misurati su questo Mac con 8 processi, su copie del volo di prova, e riportati a \cleanStudyFixes{} miliardi di secondi (\f{timing.py}). Non comprendono la lentezza del disco esterno.
+\begin{center}
+\begin{tabular}{lr}
+\toprule
+passo & minuti\\
+\midrule
+variabili e simboli, una volta sola & \timeVariables\\
+training: \timeRounds{} giri da \timeRound~s & \timeTrain\\
+etichette & \timeLabel\\
+\bottomrule
+\end{tabular}
+\end{center}
+Il numero di giri non si sa prima: \timeRounds{} è un'ipotesi (a novembre ne erano serviti da 9 a 17, con un criterio di arresto un po' diverso). In tutto ci aspettiamo meno di mezz'ora. Non serve rendere il codice più compatto: i cicli sono scritti per esteso e li compila \f{numba}.
+
+\section{Che cosa cambia rispetto a Vilpellet}
+\label{sec:differenze}
+Il paper descrive il metodo a parole. Il suo codice~\cite{codice2025} in alcuni punti fa altro. Ecco che cosa fa il nostro.
+
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+ & paper & suo codice & noi\\
+\midrule
+virata & formula non scritta & posizioni lisciate, virata su 1~s, media su 6~s & direzione su \phTurnStep~s prima e dopo: un solo passaggio\\
+$\Xstr$, dritto & almeno il 90\% della finestra & più del 90\% & come il paper\\
+$\Xcurv$, un lato & stesso segno in almeno il 90\% della finestra & 14 delle 15 virate più forti & come il codice\\
+tabella $a$ & imparata dai dati & nello script di training l'aggiornamento è disattivato & imparata dai dati\\
+voto & non citato & 90~s & \phVoteAll~s, per avere una finestra simmetrica\\
+voli del training & non detto: solo che si può allenare sui loro dati & voli del 2019 da pochi decolli alpini & tutti i \cleanStudy\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Per \guillemotleft un lato\guillemotright{} abbiamo provato le due versioni sui \chFlights{} voli della sezione~\ref{sec:soglie}. Con quella del paper bastano pochi secondi incerti per far rispondere no. Cambia fase il \paperChanged\% dei secondi: climb occupa il \paperClimb\% del tempo, search il \paperSearch\%, e in search si sale in media a $\paperSearchRate$~m/s invece di $\chSearchRate$~m/s. È il segno che pezzi di climb finiscono in search.
+
+\textbf{Scelta aperta.} Regola del codice (quella che usiamo ora) o regola del paper. Consigliamo la prima.
+
+\section{Limiti, e che cosa guardare dopo il training}
+\label{sec:limiti}
+\begin{itemize}
+\item \textbf{Le fasi hanno ancora il loro significato?} \f{train.py} stampa, per ogni fase, la probabilità che ognuna delle tre variabili valga 1. Va confrontata con la tabella di partenza della sezione~\ref{sec:nostro}.
+\item \textbf{I giri larghi.} Chi gira in più di \phCircle~s vira meno della soglia, e per noi va \guillemotleft dritto\guillemotright{} ($\Xstr=1$) anche in termica. Se sale, il simbolo è il 7, cioè $(1,1,1)$. Nei \chFlights{} voli di prova il modello lo mette in climb, come vogliamo. Va ricontrollato sul modello finale.
+\item \textbf{Le soglie.} Spostandole cambia fase al massimo il \moveMost\% dei secondi. Ma il numero delle fasi, e quindi la loro durata, dipende molto dal voto (sezione~\ref{sec:soglie}).
+\item \textbf{Le fasi corte.} Il voto cancella quasi tutte le fasi fino a \phVote~s, anche quelle vere, ma non garantisce una durata minima: nel volo della figura~\ref{fig:volo} ne restano \exVotedShort{} sotto i 30~s. Le durate corte non vanno interpretate.
+\item \textbf{Search è la fase meno sicura.} È spesso breve, quindi il voto ne cancella molta, e il tempo che occupa dipende dalle soglie. Prima di usare le durate, di search e delle altre, bisogna ripetere le etichette con un voto più corto e vedere quanto cambiano le conclusioni.
+\item \textbf{I confini sono sfumati.} Con finestre di \phWindow~s, l'istante di un cambio di fase è incerto di circa \phHalf~s.
+\end{itemize}
+
+\appendix
+\section{I due calcoli rapidi}
+
+Questa parte serve a chi vuole controllare il codice. Per capire il metodo basta la sezione 2.
+
+\subsection{Viterbi}
+\label{app:viterbi}
+Per ogni secondo $t$ e ogni fase $j$ basta ricordare la migliore sequenza che \emph{arriva} in $j$. La sua probabilità $v_t(j)$ si ricava da quelle del secondo prima:
+\begin{equation}
+v_1(j)=\pi_j\,b_j(s_1),\qquad v_t(j)=\max_i\big[v_{t-1}(i)\,a_{ij}\big]\;b_j(s_t)
+\label{eq:viterbi}
+\end{equation}
+Per ogni $j$ si segna anche da quale $i$ si è arrivati. Alla fine si prende la fase con $v_n$ più grande e si torna indietro seguendo i segni. Nel codice si sommano i logaritmi invece di moltiplicare, perché il prodotto di migliaia di probabilità è troppo piccolo per un computer. \f{best_path} calcola i logaritmi e chiama questa funzione:
+\lstinputlisting{code/best_path_log.py}
+
+\subsection{Training}
+\label{app:training}
+Sia $\gamma_t(i)$ la probabilità della fase $i$ al secondo $t$, dati tutti i simboli del volo. Si calcola con due passaggi:
+\begin{itemize}
+\item \emph{in avanti}: $f_t(j)$ è la probabilità della fase $j$ dati i simboli \emph{fino a} $t$;
+\item \emph{all'indietro}: $g_t(i)$ corregge $f_t(i)$ con i simboli \emph{dopo} $t$. È maggiore di 1 se quei simboli rendono la fase $i$ più credibile, minore di 1 se la rendono meno credibile.
+\end{itemize}
+\begin{equation}
+f_t(j)=\frac{b_j(s_t)}{c_t}\sum_i f_{t-1}(i)\,a_{ij},\qquad
+g_t(i)=\frac{1}{c_{t+1}}\sum_j a_{ij}\,b_j(s_{t+1})\,g_{t+1}(j),\qquad
+\gamma_t(i)=f_t(i)\,g_t(i)
+\label{eq:fb}
+\end{equation}
+Al primo secondo $\pi_j$ prende il posto della somma; all'ultimo $g_n=1$. Il numero $c_t$ è quello che fa sommare a 1 le $f_t(j)$: è la probabilità di vedere $s_t$ dopo i simboli precedenti. La probabilità di un passaggio da $i$ a $j$ fra $t$ e $t+1$ è
+\begin{equation}
+\xi_t(i,j)=f_t(i)\,a_{ij}\,b_j(s_{t+1})\,g_{t+1}(j)/c_{t+1}
+\label{eq:xi}
+\end{equation}
+Le nuove tabelle sono i conteggi divisi per il loro totale (le somme sono su tutti i secondi di tutti i voli):
+\begin{equation}
+\pi_i=\text{media di }\gamma_1(i)\text{ sui voli},\qquad
+a_{ij}=\frac{\sum_t\xi_t(i,j)}{\sum_j\sum_t\xi_t(i,j)},\qquad
+b_i(s)=\frac{\sum_{t:\,s_t=s}\gamma_t(i)}{\sum_t\gamma_t(i)}
+\label{eq:update}
+\end{equation}
+I conteggi di un volo (mossa 1 e somme della mossa 2):
+\lstinputlisting{code/expected_counts.py}
+Le nuove tabelle, una volta per giro, dai conteggi di tutti i voli:
+\lstinputlisting{code/new_model.py}
+
+\section{Dalle formule al codice}
+\begin{center}
+\small
+\begin{tabular}{lll}
+\toprule
+che cosa & file in \f{src/phases/} & funzione o variabile\\
+\midrule
+un fix al secondo & \f{variables.py} & \f{on_every_second}\\
+virata $\theta_t$, eq.~\eqref{eq:turn} & \f{variables.py} & \f{turn_rate}\\
+$\Xstr_t$, $\Xvz_t$, $\Xcurv_t$, simbolo $s_t$ & \f{variables.py} & \f{three_variables}, \f{to_symbol}\\
+tabelle $\pi_i$, $a_{ij}$, $b_i(s)$ & \f{hmm.py} & \f{start}, \f{move}, \f{emit}\\
+$f_t$, $c_t$ e $g_t$, eq.~\eqref{eq:fb} & \f{hmm.py} & \f{forward}, \f{backward}\\
+$\gamma_t$, $\xi_t$ (eq.~\eqref{eq:xi}), conteggi di un volo & \f{hmm.py} & \f{expected_counts}\\
+nuove tabelle, eq.~\eqref{eq:update} & \f{hmm.py} & \f{new_model}\\
+Viterbi, eq.~\eqref{eq:viterbi} & \f{hmm.py} & \f{best_path}\\
+tabelle di partenza & \f{train.py} & \f{ANSWERS}, \f{first_model}\\
+giri del training e arresto & \f{train.py} & \f{train}\\
+voto & \f{label.py} & \f{majority}\\
+righe del file di uscita & \f{label.py} & \f{runs}, \f{phases_of_part}\\
+\bottomrule
+\end{tabular}
+\end{center}
+I test sono in \f{tests/phases/test_phases.py}. Controllano la virata e le variabili su tracce inventate; confrontano Viterbi e i conteggi con il calcolo fatto elencando tutte le sequenze di fasi possibili; verificano che il training ritrovi un modello noto da voli generati con quel modello.
+
+\begin{thebibliography}{9}
+\small
+\bibitem{vilpellet2026} J. Vilpellet, A. Darmon, M. Benzaquen. \emph{From random walks to thermal rides: universal anomalous transport in soaring flights}. \href{https://arxiv.org/abs/2601.01293}{arXiv:2601.01293}, 2026. Le fasi sono nella sezione IV, il metodo nella VIII.2.
+\bibitem{stage2025} J. Vilpellet. \emph{Micrometeorology and optimal exploration--exploitation}. Rapporto di stage, EconophysiX e Université Paris Dauphine--PSL, 2025. Le variabili sono nella sezione 3.2, la soglia sulla virata nella 4.
+\bibitem{codice2025} J. Vilpellet. \emph{package\_python\_econophysix}, codice non pubblicato, 2025.
+\bibitem{rabiner1989} L. R. Rabiner. A tutorial on hidden Markov models and selected applications in speech recognition. \emph{Proceedings of the IEEE} 77(2):257--286, 1989.
+\bibitem{nota2026} Lavoro precedente in \f{xc-lab/methods/phase-labelling}: \f{phase_labelling.pdf} (ottobre 2026) e \f{refit.py} (novembre 2026).
+\end{thebibliography}
+\end{document}
