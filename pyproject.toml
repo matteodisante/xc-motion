@@ -16,3 +16,8 @@ dependencies = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "pdoc>=16.0.0",
+]

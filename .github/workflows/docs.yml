@@ -1,0 +1,24 @@
+# At every push to main: rebuild the HTML documentation from the docstrings and the README, and publish it at
+# https://matteodisante.github.io/xc-motion/
+name: docs
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run pdoc src -t docs -o out/docs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/docs
+      - uses: actions/deploy-pages@v4
