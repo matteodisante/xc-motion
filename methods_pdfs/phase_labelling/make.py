@@ -148,30 +148,30 @@ def comparison_tables(compare):
     against Vilpellet on the flights both label; then the confusion of our vote against his, in percent of his rows."""
     names = {"climb": r"\sal", "search": r"\ric", "transition": r"\tra"}
 
-    def rows(labellings, agreements):
+    def rows(labellings, agreements, against):
         lines = [" & ".join(["fasi all'ora"] + [f"{l['phases_per_hour']['all']:.0f}" for l in labellings]) + r" \\"]
         for phase in train.PHASES:
             lines.append(" & ".join([f"tempo in {names[phase]}{{}} (\\%)"] + [f"{100 * l['share'][phase]:.0f}" for l in labellings]) + r" \\")
         for phase in train.PHASES:
             lines.append(" & ".join([f"durata mediana di {names[phase]}{{}} (s)"] + [f"{l['median_duration_s'][phase]:.0f}" for l in labellings]) + r" \\")
         lines.append(r"\midrule")
-        for key, text in (("same", "secondi uguali (\\%)"), ("flight_median", "per volo: mediana (\\%)"), ("flight_p10", "per volo: 10° percentile (\\%)")):
+        for key, text in (("same", f"accordo con {against} (\\%)"), ("flight_median", "per volo: mediana (\\%)"), ("flight_p10", "per volo: 10° percentile (\\%)")):
             lines.append(" & ".join([text] + ["--" if a is None else f"{100 * a[key]:.0f}" for a in agreements]) + r" \\")
         return "\n".join(lines)
 
     votes, ref = compare["votes"], compare["reference_vote"]
     every = compare["all_flights"]
     votes_rows = rows([every["labelling"][f"vote_{v}"] for v in votes],
-                      [None if v == ref else every["agreement"][f"{v}_vs_{ref}"] for v in votes])
+                      [None if v == ref else every["agreement"][f"{v}_vs_{ref}"] for v in votes], f"voto {ref} s")
     his = compare["vilpellet"]
     his_rows = rows([his["labelling"][f"vote_{v}"] for v in votes] + [his["labelling"]["vilpellet"]],
-                    [his["agreement"][str(v)] for v in votes] + [None])
+                    [his["agreement"][str(v)] for v in votes] + [None], "Vilpellet")
     table = np.array(his["agreement"][str(ref)]["confusion_seconds"], float)
     table = 100 * table / table.sum(axis=1, keepdims=True)
     confusion = "\n".join(" & ".join([names[phase]] + [f"{p:.0f}" for p in row]) + r" \\" for phase, row in zip(train.PHASES, table))
     return {"cmpVotesRows": votes_rows, "cmpHisRows": his_rows, "cmpConfusion": confusion,
             "cmpFlights": f"{every['flights']:,}".replace(",", "\\,"), "cmpHisFlights": f"{his['common_flights']:,}".replace(",", "\\,"),
-            "cmpVoteLow": votes[0], "cmpVoteHigh": votes[-1],
+            "cmpVoteLow": votes[0], "cmpVoteHigh": votes[-1], "cmpHisAgreeHigh": f"{100 * his['agreement'][str(VILPELLET_VOTE)]['same']:.0f}",
             "cmpExample": "--" if his["example_flight"] is None else f"{100 * his['example_flight'][str(VILPELLET_VOTE)]:.0f}"}
 
 
