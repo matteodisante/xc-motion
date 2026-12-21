@@ -191,12 +191,12 @@ Il metodo completo è nella nota di metodo\footnote{\texttt{methods\_pdfs/phase\
 \end{figure}
 
 \paragraph{Le domande e il simbolo.}
-A ogni secondo $t$ guardiamo i \phasesWindow~s di traccia attorno a $t$ e facciamo tre domande, con risposta sì (1) o no (0): il pilota va dritto? sale? gira sempre dallo stesso lato?\footnote{Il modello avanza di un secondo alla volta, quindi i secondi mancanti, lo $\phasesMissing\%$ del totale, vanno riempiti: li mettiamo sulla retta fra i due fix vicini. Lo facciamo solo per le fasi; i dati puliti restano come sono (regola~\ref{r:buchi}).}
+A ogni secondo $t$ guardiamo i \phasesWindow~s di traccia attorno a $t$ e facciamo tre domande, con risposta sì (1) o no (0): il pilota va dritto? sale? gira sempre dallo stesso lato?\footnote{Il modello avanza di un secondo alla volta: i secondi mancanti li mettiamo sulla retta fra i due fix vicini (appendice~\ref{app:fasi}). Lo facciamo solo per le fasi; i dati puliti restano come sono (regola~\ref{r:buchi}).}
 Le tre risposte formano il \emph{simbolo} di quel secondo, un numero da 0 a 7: $s = 4\cdot\text{dritto} + 2\cdot\text{sale} + \text{un lato}$.
 \guillemotleft Sale\guillemotright{} vuol dire che alla fine della finestra il pilota è più alto che all'inizio. Per le altre due domande servono la virata e tre soglie.
 \begin{enumerate}
 \item\label{s:finestra} \textbf{Finestra di \phasesWindow~s.} Per dire che il pilota gira da un lato, la finestra deve contenere almeno un giro completo, che sui nostri voli dura in mediana \phasesFoundCircle~s. Teniamo i \phasesWindow~s di Vilpellet: una finestra più lunga mescolerebbe più spesso due fasi.
-\item\label{s:virata} \textbf{Virata debole sotto $\theta^* = \phasesTurnMax$~rad/s.} La virata è di quanto cambia la direzione del pilota in un secondo, confrontando la direzione dei \phasesTurnStep~s prima con quella dei \phasesTurnStep~s dopo. $\theta^*$ vale circa \phasesTurnMaxDeg° al secondo, cioè un giro in \phasesCircle~s.
+\item\label{s:virata} \textbf{Virata debole sotto $\theta^* = \phasesTurnMax$~rad/s.} La virata è di quanto cambia la direzione del pilota in un secondo, confrontando la direzione dei \phasesTurnStep~s prima con quella dei \phasesTurnStep~s dopo: su un solo secondo l'errore del GPS sembrerebbe una virata, su un passo lungo si perderebbero i giri stretti. $\theta^*$ vale circa \phasesTurnMaxDeg° al secondo, cioè un giro in \phasesCircle~s.
   La misuriamo sui nostri voli con la regola di Vilpellet, e viene uguale alla sua (appendice~\ref{app:fasi}). È una misura imprecisa, ma spostarla cambia la fase di pochi secondi.
 \item\label{s:dritto} \textbf{Dritto: virata debole in almeno il \phasesShare\% della finestra}, cioè in \phasesStraightMin{} secondi su \phasesWindow. È una convenzione di Vilpellet: i nostri dati non indicano un valore migliore. È anche la soglia che pesa di più sul tempo in search (appendice~\ref{app:fasi}).
 \item\label{s:lato} \textbf{Un lato: almeno \phasesStrongestMin{} delle \phasesStrongest{} virate più forti della finestra hanno lo stesso segno.} È la regola del codice di Vilpellet~\cite{codice2025}; il suo articolo chiede invece lo stesso segno in \phasesStraightMin{} dei \phasesWindow{} secondi. Il segno di una virata debole è quasi solo rumore del GPS, e con la regola dell'articolo pochi secondi così bastano per rispondere no in piena termica: climb scende dal \phasesChecksClimb{} al \phasesPaperClimb\% del tempo, e sono pezzi di climb finiti in search (appendice~\ref{app:fasi}).
@@ -239,7 +239,7 @@ A togliere il rumore sono la finestra di \phasesWindow~s, che fa cambiare il sim
 \begin{enumerate}
 \setcounter{enumi}{5}
 \item\label{s:voto} \textbf{Voto di \phasesVote~s per lato.} Ogni secondo prende la fase più frequente fra i \phasesVote~s prima e i \phasesVote~s dopo. Serve perché vicino a un cambio di fase la finestra contiene un po' dell'una e un po' dell'altra: il simbolo salta avanti e indietro per qualche secondo e Viterbi lo segue. Nel volo della figura~\ref{fig:fasi} Viterbi dà \phasesExRuns{} fasi in \phasesExMinutes{} minuti, \phasesExShort{} delle quali sotto i 30~s. Il voto, preso dal codice di Vilpellet, cancella le fasi più corte di circa \phasesVote~s: nel volo ne restano \phasesExVoted.\\
-  Teniamo \phasesVote~s, quanto la finestra: una fase più corta della finestra con cui la misuriamo non si distingue da uno sfarfallio. Vilpellet usa \phasesHisVote~s, senza dire perché. È la scelta che pesa di più sulla durata delle fasi (paragrafo \guillemotleft Quanto fidarsi\guillemotright).
+  Teniamo \phasesVote~s, quanto la finestra: una fase più corta della finestra con cui la misuriamo non si distingue da uno sfarfallio. Vilpellet usa una finestra di voto non centrata, di circa \phasesHisVote~s per lato, senza dire perché. È la scelta che pesa di più sulla durata delle fasi (paragrafo \guillemotleft Quanto fidarsi\guillemotright).
 \end{enumerate}
 
 
@@ -259,12 +259,12 @@ Le durate non contano la prima e l'ultima fase di ogni volo, tagliate dall'inizi
 \paragraph{Quanto fidarsi.}
 Nessuno ha segnato le fasi a mano, quindi non possiamo contare gli errori. Possiamo solo vedere quanto il risultato dipende dalle nostre scelte, e confrontarlo con il metodo da cui siamo partiti.
 \begin{itemize}
-\item \textbf{Il tempo in climb e in transition è robusto.} Spostando una soglia alla volta, su \phasesChecksFlights{} voli, cambia fase al massimo il $\phasesMovedMost\%$ dei secondi (appendice~\ref{app:fasi}).
+\item \textbf{Il tempo in climb si sposta poco.} Spostando una soglia alla volta, su \phasesChecksFlights{} voli, cambia fase al massimo il $\phasesMovedMost\%$ dei secondi, e il tempo in climb cambia di pochi punti (appendice~\ref{app:fasi}).
   Search è la fase più fragile: il tempo che occupa va dal \phasesSearchLow{} al $\phasesSearchHigh\%$ a seconda delle soglie, soprattutto della scelta~\ref{s:dritto}.
 \item \textbf{La durata delle fasi la decide il voto.} Con un voto di \phasesVoteLow{} o di \phasesVoteHigh~s invece di \phasesVote, la fase resta la stessa nel $\phasesVoteAgreeLow\%$ e nel $\phasesVoteAgreeHigh\%$ dei secondi e il tempo in ogni fase si sposta al più di \phasesVoteShareMove{} punti. Cambia invece il numero di fasi: \phasesPerHourLow, \phasesPerHour{} e \phasesPerHourHigh{} all'ora, e la durata mediana di climb è \phasesClimbMedianLow, \phasesClimbMedian{} e \phasesClimbMedianHigh~s.
   Le durate e le fasi all'ora vanno quindi confrontate fra terreni e fra chi vola da solo o in gruppo, sempre con lo stesso voto, e non lette come valori assoluti. Le fasi più brevi della finestra non vanno interpretate: il voto ne cancella quasi tutte, anche quelle vere, ma non garantisce una durata minima.
 \item \textbf{L'istante di un cambio di fase è incerto di circa \phasesHalf~s}, per costruzione: è mezza finestra.
-\item \textbf{Riproduciamo Vilpellet.} Con il suo voto di \phasesHisVote~s ritroviamo le sue fasi nel $\phasesHisAgreeHigh\%$ dei secondi dei \phasesHisFlights{} voli che abbiamo in comune, e quasi le stesse fasi all'ora (\phasesOurPerHourHigh{} contro \phasesHisPerHour) e la stessa durata mediana di climb (\phasesOurClimbMedianHigh{} contro \phasesHisClimbMedian~s). Con il nostro voto l'accordo è del $\phasesHisAgree\%$.
+\item \textbf{Riproduciamo Vilpellet.} Con un voto di \phasesHisVote~s per lato, come il suo, ritroviamo le sue fasi nel $\phasesHisAgreeHigh\%$ dei secondi dei \phasesHisFlights{} voli che abbiamo in comune, e quasi le stesse fasi all'ora (\phasesOurPerHourHigh{} contro \phasesHisPerHour) e la stessa durata mediana di climb (\phasesOurClimbMedianHigh{} contro \phasesHisClimbMedian~s). Con il nostro voto l'accordo è del $\phasesHisAgree\%$.
   Questo dice che abbiamo riprodotto il suo metodo, non che le fasi siano giuste: i due metodi usano quasi le stesse domande e sbaglierebbero allo stesso modo.
 \end{itemize}
 
@@ -430,12 +430,13 @@ L'ora UTC di un fix è la data più \texttt{start\_utc\_s} più \texttt{t}.
 \section{Le fasi in dettaglio}
 \label{app:fasi}
 
-\paragraph{Da dove vengono $\theta^*$ e il \phasesStrongestMin.}
-La distribuzione di $|\theta|$ ha molti valori piccoli, le oscillazioni del volo dritto, e una coda di valori grandi, i giri in termica. Come Vilpellet, prendiamo per $\theta^*$ il punto fra le due in cui la curva cambia concavità (flesso). Il flesso si cerca sull'istogramma lisciato, e a seconda di quanto lo si liscia sta fra \phasesFoundTurnLow{} e \phasesFoundTurnHigh~rad/s.\\
-Contando in ogni finestra quante delle \phasesStrongest{} virate più forti vanno dallo stesso lato, quasi tutte le finestre ne hanno \phasesStrongest{} (in termica) oppure molte meno: la soglia di \phasesStrongestMin{} cade dove le finestre sono poche, quindi cambia poche risposte.
-
 \paragraph{I secondi mancanti.}
-Sono lo $\phasesMissing\%$ di tutti i secondi, e il $\phasesMissingNone\%$ dei voli non ne ha. Una spline seguirebbe meglio l'arco di un giro, che la retta taglia, ma anche togliendo molti più secondi di quanti ne manchino davvero le fasi cambiano poco: la prova è nella nota di metodo.
+Sono lo $\phasesMissing\%$ di tutti i secondi, e il $\phasesMissingNone\%$ dei voli non ne ha. Li mettiamo sulla retta fra i due fix vicini. Una spline seguirebbe meglio l'arco di un giro, che la retta taglia. Per vedere quanto conta, nella nota di metodo abbiamo tolto da voli senza buchi molti più secondi di quanti ne manchino davvero, e li abbiamo riempiti nei due modi: rispetto alle fasi del volo intero cambiano fase \phasesHoleLine{} secondi su 100 con la retta e \phasesHoleSpline{} con la spline. Teniamo la retta, più semplice.
+
+\paragraph{Da dove vengono le soglie.}
+La distribuzione di $|\theta|$ ha molti valori piccoli, le oscillazioni del volo dritto, e una coda di valori grandi, i giri in termica. Come Vilpellet, prendiamo per $\theta^*$ il punto fra le due in cui la curva cambia concavità (flesso). Il flesso si cerca sull'istogramma lisciato, e a seconda di quanto lo si liscia sta fra \phasesFoundTurnLow{} e \phasesFoundTurnHigh~rad/s (scelta~\ref{s:virata}).\\
+Contando in ogni finestra quante delle \phasesStrongest{} virate più forti vanno dallo stesso lato, quasi tutte le finestre ne hanno \phasesStrongest{} (in termica) oppure molte meno: la soglia di \phasesStrongestMin{} cade dove le finestre sono poche, quindi cambia poche risposte (scelta~\ref{s:lato}).\\
+Per la quota del \phasesShare\% di \guillemotleft dritto\guillemotright{} un valore così non c'è: nel $\phasesShareAll\%$ delle finestre le virate deboli sono tutte e \phasesWindow, nelle altre il loro numero è sparso in modo quasi uniforme. Resta la convenzione di Vilpellet (scelta~\ref{s:dritto}).
 
 \paragraph{Il modello.}
 Chiamiamo $q_t$ la fase e $s_t$ il simbolo al secondo $t$. L'HMM fa due ipotesi. La prima: la fase al secondo dopo dipende solo da quella di adesso, con probabilità $a_{ij}$ di passare dalla fase $i$ alla $j$. La seconda: nota la fase, il simbolo non dipende da nient'altro; la fase $i$ dà il simbolo $s$ con probabilità $b_i(s)$. Con la probabilità $\pi_i$ di cominciare nella fase $i$, una sequenza di fasi di un volo di $n$ secondi ha probabilità
@@ -443,25 +444,33 @@ Chiamiamo $q_t$ la fase e $s_t$ il simbolo al secondo $t$. L'HMM fa due ipotesi.
 P(q_1\dots q_n,\ s_1\dots s_n)=\pi_{q_1}\,b_{q_1}(s_1)\ \prod_{t=2}^{n} a_{q_{t-1}q_t}\,b_{q_t}(s_t).
 \]
 Il modello sono le tre tabelle $\pi$, $a$ e $b$: \phasesFree{} numeri liberi, perché in ogni gruppo di probabilità che somma a 1 l'ultima è obbligata.\\
-La seconda ipotesi non vale per i nostri simboli: due secondi vicini hanno \phasesWindow~s di traccia quasi in comune. È uno dei motivi per cui serve il voto (scelta~\ref{s:voto}).
+La seconda ipotesi non vale per i nostri simboli: due secondi vicini hanno \phasesWindow~s di traccia quasi in comune. È uno dei motivi per cui serve il voto (scelta~\ref{s:voto}).\\
+Viterbi trova la sequenza con la probabilità $P$ più alta senza provarle tutte: percorre il volo in avanti ricordando, per ogni secondo e ogni fase, solo la sequenza migliore che arriva lì, poi torna indietro lungo quella che finisce meglio.
 
 \paragraph{Training.}
 Si fa con l'algoritmo di Baum--Welch, che parte da tabelle approssimative e ripete due mosse. Prima, con le tabelle attuali, calcola la probabilità di ogni fase a ogni secondo di ogni volo. Poi conta i simboli di ogni fase e i passaggi fra fasi, dando a ogni secondo il peso di quella probabilità, e dai conteggi fa le tabelle nuove. A ogni giro la probabilità che il modello dà ai simboli osservati non scende mai. Ci si ferma quando nessuna probabilità cambia più di \phasesTolerance: su tutti i \phasesFlights{} voli servono \phasesRounds{} giri.\\
-La partenza (scelta~\ref{s:partenza}) dà a climb, search e transition le probabilità di rispondere sì che intendiamo, la probabilità \phasesStay{} di restare nella stessa fase e fasi iniziali ugualmente probabili.\\
+La partenza (scelta~\ref{s:partenza}) dà a ogni fase le probabilità di rispondere sì scritte da noi (tabella~\ref{tab:partenza}, primo numero di ogni cella) e tratta le tre risposte come indipendenti: la probabilità di un simbolo è il prodotto delle tre. Dà poi probabilità \phasesStay{} di restare nella stessa fase e fasi iniziali ugualmente probabili. Il training può cambiare ogni numero e non tratta più le risposte come indipendenti; il secondo numero di ogni cella è dove arriva. Ogni fase tiene il suo significato.\\
+Nel lavoro precedente, descritto nella nota di metodo, molte partenze a caso hanno dato un modello più verosimile, ma con una search che va dritta.\\
 Alleniamo e applichiamo il modello sugli stessi voli. Di solito si tengono da parte dei voli per contare gli errori o per accorgersi che il modello ha imparato i dati a memoria: qui non ci sono fasi vere con cui contare, e \phasesFree{} numeri non possono imparare a memoria miliardi di fix.
-
-\paragraph{Viterbi.}
-Trova la sequenza di fasi con la probabilità $P$ più alta percorrendo il volo una volta sola: per ogni secondo e ogni fase ricorda solo la sequenza migliore che arriva lì.
-
-\paragraph{Le soglie spostate.}
-Su \phasesChecksFlights{} voli presi a caso abbiamo spostato una soglia alla volta, rifatto il training e confrontato le fasi con quelle dei valori in uso (tabella~\ref{tab:sensibilita}).
-Cambia fase al massimo il $\phasesMovedMost\%$ dei secondi. Dipendono dalle soglie il tempo in search e, soprattutto dal voto, il numero di fasi all'ora.
 
 \begin{table}[ht]
 \centering
 \small
+\input{tables/phases_start.tex}
+\caption{La probabilità di rispondere sì a ciascuna domanda in ogni fase: alla partenza del training $\to$ nel modello imparato.}
+\label{tab:partenza}
+\end{table}
+
+\paragraph{Le soglie spostate.}
+Su \phasesChecksFlights{} voli presi a caso abbiamo spostato una soglia alla volta, rifatto il training e confrontato le fasi con quelle dei valori in uso (tabella~\ref{tab:sensibilita}).
+Cambia fase al massimo il $\phasesMovedMost\%$ dei secondi. Il tempo in climb si sposta di pochi punti, tranne con la regola dell'articolo per \guillemotleft un lato\guillemotright{} (\phasesStrongest{} virate più forti su \phasesWindow); quello in search molto di più, soprattutto con la quota di \guillemotleft dritto\guillemotright. Il voto decide soprattutto il numero di fasi all'ora.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
 \input{tables/phases_sensitivity.tex}
-\caption{Quanto cambiano le fasi spostando una soglia alla volta, su \phasesChecksFlights{} voli. In ogni cella i numeri seguono l'ordine dei valori provati. La prima riga sono le fasi con tutti i valori in uso.}
+\caption{Quanto cambiano le fasi spostando una soglia alla volta. In ogni cella i numeri seguono l'ordine dei valori provati. La prima riga sono le fasi con tutti i valori in uso. Il confronto è su \phasesChecksFlights{} voli: per questo i numeri differiscono un poco da quelli del testo, che sono su tutti i voli.}
 \label{tab:sensibilita}
 \end{table}
 
@@ -472,7 +481,7 @@ Per \guillemotleft dritto\guillemotright{} seguiamo l'articolo, per \guillemotle
 Nel suo script di training la tabella dei passaggi $a$ non viene aggiornata; noi la impariamo dai dati.
 Il suo voto non è centrato sul secondo; il nostro sì, con \phasesVote~s per lato.
 Lui allena il modello su voli da pochi decolli alpini; noi su tutti i voli da studiare.\\
-Rispetto a lui mettiamo in search un po' più tempo ($\phasesOurSearchShare\%$ contro $\phasesHisSearchShare\%$ sui voli in comune): pezzi brevi ai bordi delle sue climb e transition, che il nostro voto più corto non cancella.
+Rispetto a lui mettiamo in search un po' più tempo: $\phasesOurSearchShare\%$ contro $\phasesHisSearchShare\%$ sui voli in comune. Circa metà della differenza viene dal nostro voto più corto, che lascia pezzi brevi di search ai bordi delle sue climb e transition: con un voto di \phasesHisVote~s per lato la nostra search scende al $\phasesOurSearchShareHigh\%$, contro il suo $\phasesHisSearchShareHigh\%$. Il resto viene dalle altre differenze, che non abbiamo separato.
 
 \begin{thebibliography}{9}
 \bibitem{hernandez2026}

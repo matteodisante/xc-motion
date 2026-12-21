@@ -51,6 +51,7 @@ def checks_baseline():
 def main():
     thresholds_found = json.loads((train.OUT / "thresholds.json").read_text())
     counts = [np.array(thresholds_found[k]) for k in ("turn_counts", "circle_counts")]
+    straight = np.array(thresholds_found["straight_counts"])  # windows by number of weak turns (the last: all weak)
     found_turn = {}
     for name, smooth in (("FoundTurnLow", 0.01), ("FoundTurnHigh", 0.05), ("FoundTurn", thresholds.SMOOTH)):
         thresholds.SMOOTH = smooth  # the last one is the value in use
@@ -74,6 +75,7 @@ def main():
     his_ours = his["labelling"][f"vote_{label.VOTE}"]
     tried = json.load(open(NOTE / "checks.json"))["moved"]
     flights, _, climb, _, search_rate = checks_baseline()
+    hole = dict(re.findall(r"\\newcommand\{\\(hole\w+)\}\{(.*)\}", (NOTE / "checks.tex").read_text()))
     paper = next(m for m in tried if m["threshold"] == "STRONGEST" and m["value"] == variables.WINDOW)
     search = [m["share"][1] for m in tried if m["threshold"] != "VOTE"]
     ex = example_flight()
@@ -113,6 +115,10 @@ def main():
         "OurClimbMedianHigh": f"{his_vote['median_duration_s']['climb']:.0f}",
         "HisSearchShare": f"{100 * his['labelling']['vilpellet']['share']['search']:.0f}",
         "OurSearchShare": f"{100 * his_ours['share']['search']:.0f}",
+        "OurSearchShareHigh": f"{100 * his_vote['share']['search']:.1f}",
+        "HisSearchShareHigh": f"{100 * his['labelling']['vilpellet']['share']['search']:.1f}",
+        "ShareAll": f"{100 * straight[-1] / straight.sum():.0f}",
+        "HoleLine": hole["holeLine"], "HoleSpline": hole["holeSpline"],
         "ChecksFlights": flights, "MovedMost": f"{max(m['changed'] for m in tried):.0f}",
         "SearchLow": f"{min(search):.0f}", "SearchHigh": f"{max(search):.0f}", "ChecksClimb": f"{climb:.0f}",
         "ChecksSearchRate": search_rate, "PaperChanged": f"{paper['changed']:.1f}",

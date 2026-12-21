@@ -1,5 +1,5 @@
 """Tables of the section Fasi del volo: what the eight symbols mean, the phases of the study flights, and what moving each
-threshold does. Each is written in Italian and in English (_en) as a tabular for \\input.
+threshold does, and where the training starts and what it learns. Each is written in Italian and in English (_en) as a tabular for \\input.
 
 Run from the repository folder: uv run python -m report.tables.phases
 """
@@ -19,8 +19,9 @@ SYMBOLS = {"": ["$s$", "dritto", "sale", "un lato", "fase", r"\% della fase"],
 RESULTS = {"": ["fase", "fasi all'ora", r"\% del tempo", "durata mediana (s)", r"10--90\% (s)"],
            "_en": ["phase", "phases per hour", r"\% of time", "median duration (s)", r"10--90\% (s)"]}
 ALL = {"": "tutte", "_en": "all"}
-SENSITIVITY = {"": ["soglia (in uso)", "valori provati", r"\% di secondi che cambiano", "fasi all'ora", r"\% in search"],
-               "_en": ["threshold (in use)", "values tried", r"\% of seconds that change", "phases per hour", r"\% in search"]}
+SENSITIVITY = {"": ["soglia (in uso)", "valori provati", r"\% di secondi che cambiano", "fasi all'ora", r"\% in climb", r"\% in search"],
+               "_en": ["threshold (in use)", "values tried", r"\% of seconds that change", "phases per hour", r"\% in climb", r"\% in search"]}
+START = {"": ["fase", "dritto", "sale", "un lato"], "_en": ["phase", "straight", "rising", "one way"]}
 IN_USE = {"": "in uso", "_en": "in use"}
 # name of each moved threshold with its value in use ({}), and how its tried values are written
 THRESHOLDS = {
@@ -57,7 +58,7 @@ def main():
     cmp = json.loads((train.OUT / "compare.json").read_text())["all_flights"]["labelling"][f"vote_{label.VOTE}"]
     inside = durations()
     tried = json.load(open(NOTE / "checks.json"))["moved"]
-    _, per_hour, _, search, _ = checks_baseline()
+    _, per_hour, climb, search, _ = checks_baseline()
 
     for lang in SYMBOLS:
         rows = []
@@ -80,16 +81,23 @@ def main():
         write("results", lang, RESULTS[lang], rows)
 
     for lang in SENSITIVITY:
-        rows = [[IN_USE[lang], "--", "--", f"{per_hour:.0f}", f"{search:.0f}"]]
+        rows = [[IN_USE[lang], "--", "--", f"{per_hour:.0f}", f"{climb:.0f}", f"{search:.0f}"]]
         for key, (names, in_use, show) in THRESHOLDS.items():
             m = [t for t in tried if t["threshold"] == key]
             cells = [[show(t["value"]) for t in m], [f"{t['changed']:.1f}" for t in m],
-                     [f"{t['per_hour']:.0f}" for t in m], [f"{t['share'][1]:.0f}" for t in m]]
+                     [f"{t['per_hour']:.0f}" for t in m], [f"{t['share'][0]:.0f}" for t in m],
+                     [f"{t['share'][1]:.0f}" for t in m]]
             rows.append([names[lang].format(in_use)] + [" / ".join(c) for c in cells])
         write("sensitivity", lang, SENSITIVITY[lang], rows)
+
+    learned = train.yes_shares(emit)  # the probability of a yes to each variable, in each phase, after the training
+    for lang in START:
+        rows = [[phase] + [rf"{a:.2f} $\to$ {b:.2f}" for a, b in zip(train.ANSWERS[i], learned[i])]
+                for i, phase in enumerate(PHASE_NAMES)]
+        write("start", lang, START[lang], rows)
     print(len(inside), "phases inside")
     for lang in ("", "_en"):
-        for name in ("symbols", "results", "sensitivity"):
+        for name in ("symbols", "results", "sensitivity", "start"):
             print((HERE / f"phases_{name}{lang}.tex").read_text())
 
 
