@@ -1,10 +1,16 @@
-{# The pages of the documentation: the README first, then every docstring of src/ shown exactly as it is written. #}
+{# The pages of the documentation: the README first, then every docstring of src/ shown exactly as it is written,
+   with each path of a module (src/phases/variables.py) turned into a link to its page. #}
 {% extends "default/module.html.jinja2" %}
 {% macro docstring(var) %}
     {% if var.docstring and var.fullname == "src" %}
         <div class="docstring">{{ var.docstring | to_markdown | to_html | safe }}</div>
     {% elif var.docstring %}
-        <div class="docstring"><pre class="plain">{{ var.docstring | escape }}</pre></div>
+        {% set text = namespace(html=var.docstring | escape | string) %}
+        {% for name in all_modules if not all_modules[name].is_package %}
+            {% set path = name | replace(".", "/") ~ ".py" %}
+            {% set text.html = text.html | replace(path, ((name, "") | link(text=path)) | string) %}
+        {% endfor %}
+        <div class="docstring"><pre class="plain">{{ text.html | safe }}</pre></div>
     {% endif %}
 {% endmacro %}
 {% block style %}

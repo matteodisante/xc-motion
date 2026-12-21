@@ -31,16 +31,22 @@ DEM = Path("/Volumes/SSD_DISANTE/IGN_France_Elevation_25m/mainland_france/geotif
 FIXES = Path("/Volumes/SSD_DATA/xc-motion/clean/fixes")
 OUT = Path("/Volumes/SSD_DATA/xc-motion/terrain")
 
-CELL = 25  # m
-TILE = 1000  # cells per side of a tile
+CELL = 25
+"""m, side of a cell of the IGN elevation model"""
+TILE = 1000
+"""cells per side of a tile"""
 X0, Y0 = 75_000, 7_125_000  # m, centre of the north-west cell of the map
 ROWS, COLS = 40 * TILE, 41 * TILE
 
-HALF = 200  # cells on each side of the centre: a square of 401 cells, 10 km
-MIN_KNOWN = 0.5  # share of the square that must have an elevation
-THRESHOLDS = [300, 800, 1500]  # m
+HALF = 200
+"""cells on each side of the centre: a square of 401 cells, 10 km"""
+MIN_KNOWN = 0.5
+"""share of the square that must have an elevation"""
+THRESHOLDS = [300, 800, 1500]
+"""m, mean elevation of the square that separates plains, hills, low and high mountains"""
 CLASSES = ["none", "plains", "hills", "low mountains", "high mountains"]
-MIN_SHARE = 0.8  # share of the fixes of a flight in its class
+MIN_SHARE = 0.8
+"""share of the fixes of a flight in its class"""
 
 
 def read_row_of_tiles(i):

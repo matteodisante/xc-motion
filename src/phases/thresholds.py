@@ -6,7 +6,7 @@
   SHARE     no estimate, a check: how many windows have 0, 1, 2, ... weak turns, and turns to the same side. A good
             threshold falls where there are few windows, so that few seconds are in the balance
 
-It changes nothing by itself: the thresholds are the constants in variables.py. If the values found here differ,
+It changes nothing by itself: the thresholds are the constants in src/phases/variables.py. If the values found here differ,
 write them there and run this again, because the check of SHARE uses the other two.
 
 Input: the study flights of src/clean/clean.py.
@@ -26,10 +26,14 @@ from src.clean.clean import OUT as CLEAN
 from src.clean.clean import study_flights
 from src.phases import variables
 
-BIN = 0.005  # rad/s, bins of the histogram of |turn|
-BINS = 240  # up to 1.2 rad/s, a circle in 5 s
-SMOOTH = 0.03  # rad/s, width of the Gaussian that smooths the density
-LONGEST_CIRCLE = 60  # s, a slower turn is not a circle
+BIN = 0.005
+"""rad/s, bins of the histogram of |turn|"""
+BINS = 240
+"""up to 1.2 rad/s, a circle in 5 s"""
+SMOOTH = 0.03
+"""rad/s, width of the Gaussian that smooths the density"""
+LONGEST_CIRCLE = 60
+"""s, a slower turn is not a circle"""
 
 
 def circle_times(turn):

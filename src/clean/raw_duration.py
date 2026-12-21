@@ -14,8 +14,10 @@ import pandas as pd
 
 from src.clean.clean import OUT, RAW
 
-HEAD = 16_000  # bytes read at the start of a file
-TAIL = 8_000  # bytes read at its end
+HEAD = 16_000
+"""bytes read at the start of a file"""
+TAIL = 8_000
+"""bytes read at its end"""
 B_TIME = re.compile(rb"^B(\d\d)(\d\d)(\d\d)\d{7}[NS]", re.M)
 
 

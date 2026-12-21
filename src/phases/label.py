@@ -22,7 +22,8 @@ from src.phases.hmm import best_path
 from src.phases.train import PHASES
 from src.phases.variables import OUT, read_symbols
 
-VOTE = 45  # s, the majority vote looks this far on each side
+VOTE = 45
+"""s, the majority vote looks this far on each side"""
 
 
 def majority(path):

@@ -22,14 +22,17 @@ from src.phases.variables import OUT, read_symbols
 
 PHASES = ["climb", "search", "transition"]
 
-# Where the training starts: the probability of a yes to each variable, in each phase.
 #            straight  rising  one_way
 ANSWERS = [[0.05, 0.95, 0.95],  # climb: turns to one side and goes up
            [0.05, 0.50, 0.20],  # search: turns to both sides, up or down
            [0.95, 0.20, 0.20]]  # transition: straight and down
-STAY = 0.99  # probability of being in the same phase one second later
+"""Where the training starts: the probability of a yes to each variable (straight, rising, one_way), in each phase.
+climb turns to one side and goes up, search turns to both sides, up or down, transition goes straight and down."""
+STAY = 0.99
+"""probability of being in the same phase one second later"""
 
-TOLERANCE = 1e-4  # stop when no probability of the model changes by more than this in a round
+TOLERANCE = 1e-4
+"""stop when no probability of the model changes by more than this in a round"""
 MAX_ROUNDS = 100
 
 

@@ -47,12 +47,18 @@ RAW = Path("/Volumes/SSD_DISANTE/paragliders/ffvl_cfd_igc/raw/igc")
 CATALOG = Path("/Volumes/SSD_DISANTE/paragliders/ffvl_cfd_igc/catalog/catalog.csv")
 OUT = Path("/Volumes/SSD_DATA/xc-motion/clean")
 
-MAX_SPEED = 50.0  # m/s, faster than any paraglider over the ground
-GROUND_WINDOW = 20  # s
-GROUND_SPEED = 2.0  # m/s
-ONE_HZ = 0.9  # a flight is logged at 1 Hz if it has at least this share of its seconds
-MAX_GAP = 10  # s, longest gap between two kept fixes in a flight to study
-CHUNK = 500  # flights per output file
+MAX_SPEED = 50.0
+"""m/s, faster than any paraglider over the ground"""
+GROUND_WINDOW = 20
+"""s, the window that cuts the ground at both ends of a flight"""
+GROUND_SPEED = 2.0
+"""m/s, a window slower than this over the ground is still on the ground"""
+ONE_HZ = 0.9
+"""a flight is logged at 1 Hz if it has at least this share of its seconds"""
+MAX_GAP = 10
+"""s, longest gap between two kept fixes in a flight to study"""
+CHUNK = 500
+"""flights per output file"""
 
 TO_L93 = Transformer.from_crs("EPSG:4326", "EPSG:2154", always_xy=True)
 

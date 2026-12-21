@@ -27,14 +27,21 @@ from src.clean.clean import study_flights
 
 OUT = Path("/Volumes/SSD_DATA/xc-motion/phases")
 
-TURN_STEP = 3  # s, the turn compares the direction of the last 3 s with that of the next 3 s
-WINDOW = 30  # s, even; it must hold a full circle in a thermal, and half of them take less than 27 s (thresholds.py)
-TURN_MAX = 0.21  # rad/s, below it the pilot goes straight; found by thresholds.py, the same as Vilpellet's
-SHARE = 0.9  # "almost always": the share of the window that must agree
-STRONGEST = 15  # one_way looks only at the strongest turns of the window, half of them
+TURN_STEP = 3
+"""s, the turn compares the direction of the last 3 s with that of the next 3 s"""
+WINDOW = 30
+"""s, even; it must hold a full circle in a thermal, and half of them take less than 27 s (src/phases/thresholds.py)"""
+TURN_MAX = 0.21
+"""rad/s, below it the pilot goes straight; found by src/phases/thresholds.py, the same as Vilpellet's"""
+SHARE = 0.9
+'''"almost always": the share of the window that must agree'''
+STRONGEST = 15
+"""one_way looks only at the strongest turns of the window, half of them"""
 
-FIRST = TURN_STEP + WINDOW // 2  # the first second with a complete window
-SHORTEST = FIRST + WINDOW // 2 + TURN_STEP  # s, a flight must last longer than this to have symbols
+FIRST = TURN_STEP + WINDOW // 2
+"""the first second with a complete window"""
+SHORTEST = FIRST + WINDOW // 2 + TURN_STEP
+"""s, a flight must last longer than this to have symbols"""
 
 
 def on_every_second(t, x, y, z):
