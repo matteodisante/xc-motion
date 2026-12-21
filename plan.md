@@ -12,6 +12,10 @@ How paraglider motion changes with terrain, and alone vs in a group. One pipelin
 7. **Groups.** Grouping rule as in November, simplified: no glide-heading condition, time lag 30 min, no null model.
 8. **Alone vs group, lowlands.** Alone = nobody within 10 km for the whole flight. Same quantities as in step 5.
 
+## Later, only if needed
+
+- Phases: a fixed symbol-to-phase table plus the vote, instead of the HMM, if it gives the same phases.
+
 ## Rules
 
 - Simplest route that works. A step or a check stays only if a result depends on it.
