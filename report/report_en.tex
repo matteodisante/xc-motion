@@ -1,0 +1,315 @@
+% English translation of report_it.tex. The Italian report is the master: edit report_it.tex, then bring the change here.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,hyperref}
+\setlength{\floatsep}{32pt}  % space between a figure and a table on the same page
+
+\input{numbers/clean.tex}
+\input{numbers/terrain.tex}
+
+\title{The effect of terrain and groups on the dynamics of paraglider flights}
+\author{Authors}
+\date{18 December 2026}
+
+\begin{document}
+\maketitle
+
+\section{Data}
+The flights are the paraglider flights of the Coupe Fédérale de Distance (FFVL): \cleanRaw{} IGC tracks.
+Each flight also has an entry in the FFVL catalogue, which records, among other things, the wing, the type of route (for example a triangle or free distance) and the names of the take-off and landing sites.
+We only need the département of the take-off, to select the flights in mainland France (rule~\ref{r:francia}).\\
+We study the \cleanStudy{} flights that pass the cleaning (section~\ref{sec:pulizia}).\\
+We still keep the other flights (those that do not pass the cleaning), because they tell us whether a pilot flew alone (alone = with nobody within 10~km).
+
+\section{Cleaning}
+\label{sec:pulizia}
+Each flight is stored as an IGC track, which is a list of fixes: time (UTC, to the second), latitude, longitude, a validity flag for the GPS altitude, and two altitudes (GPS and barometric).
+Each fix carries only the time of day; the date of the flight is written in the file header and in the file name, and we read it from there.\\
+The cleaning has four parts, run in this order:
+\begin{itemize}
+\item \textbf{selection from the catalogue}, by take-off (mainland France);
+\item \textbf{conversion to metres} of the positions (from latitude and longitude to Lambert-93 coordinates (x,y));
+\item \textbf{cleaning of the fixes}: the problematic ones are removed (invalid, repeated or going back in time, GPS jumps, and stretches on the ground);
+\item \textbf{selection of the flights to study:} we keep those sampled at 1~Hz with a maximum time gap of \cleanMaxGap~s.
+\end{itemize}
+The flights that pass the cleaning are the ones we study (table~\ref{tab:pulizia}).
+Unless stated otherwise, the percentages in this section are over these \cleanStudy{} flights.
+
+\paragraph{Selection from the catalogue.}
+\begin{enumerate}
+\item\label{r:francia} \textbf{Only flights in mainland France.} The catalogue gives the département of the take-off. We keep the flights that take off in départements 01--95, Corsica excluded (20, 2A, 2B).
+We do not study the flights abroad and overseas (for example La Réunion), but they go through the same conversion to metres and the same cleaning of the fixes (rules~\ref{r:metri}--\ref{r:terra}), and they remain as possible neighbours when we decide whether a pilot flew alone.
+\end{enumerate}
+
+\paragraph{Conversion to metres.}
+\begin{enumerate}
+\setcounter{enumi}{1}
+\item\label{r:metri} \textbf{Euclidean coordinates: (lat, lon) $\to (x, y)$.} The GPS gives latitude and longitude in degrees. We turn them into two coordinates $x$ and $y$ in metres on a plane, with the Lambert-93 projection (appendix~\ref{app:lambert}).
+  The third coordinate, $z$, is the GPS altitude, chosen because in absolute terms it is more accurate than the barometric altitude.
+  Where it is present, we also keep the barometric altitude.
+\end{enumerate}
+
+\paragraph{Cleaning of the fixes.}
+These four steps act on the fixes. At the end of them, a flight is dropped in two cases: if fewer than two valid fixes are left, or if a displacement faster than \cleanGroundSpeed~m/s is never measured (rule~\ref{r:terra}). This happens to \cleanDropped{} flights.
+\begin{enumerate}
+\setcounter{enumi}{2}
+\item\label{r:validi} \textbf{Valid fixes.} We drop the fixes with flag V (the GPS altitude is not valid) and the corrupted lines of the file, that is, lines that are truncated or that have characters other than digits where a number should be.
+  This happens in $\cleanInvalidPct\%$ of the flights.
+\item\label{r:tempo} \textbf{Time moves forward.} Removes repeated fixes and clock jumps backwards, found in $\cleanTimePct\%$ of the flights.
+\item\label{r:salti} \textbf{GPS jumps.} A fix is dropped if reaching it from the last kept fix takes a speed above \cleanMaxSpeed~m/s (\cleanMaxSpeedKmh~km/h, more than any paraglider over the ground).
+  It affects $\cleanJumpPct\%$ of the flights, and only \cleanJumpLossFlights{} lose more than $\cleanJumpLoss\%$ of their fixes.
+\item\label{r:terra} \textbf{Stretches on the ground.} At the start and at the end the logger often records the pilot standing still: waiting at take-off, or the logger left on after landing.
+  We keep the flight from the first to the last \cleanGroundWindow~s window in which the pilot moves faster than \cleanGroundSpeed~m/s.
+  It affects $\cleanGroundPct\%$ of the flights, but in half of them it removes less than $\cleanGroundMedian\%$ of the track.
+\end{enumerate}
+
+\phantomsection
+\paragraph{Selection of the flights to study.}
+\label{par:cadenza}
+The last two rules select the flights to study. A flight that does not meet them does not pass the cleaning, but stays in the data as a possible neighbour.
+\begin{enumerate}
+\setcounter{enumi}{6}
+\item\label{r:hz} \textbf{Flights at 1~Hz.} In an IGC track the times are whole seconds, so a logger at 1~Hz should give one fix every second. In practice it skips one now and then.
+  We therefore use a working definition: a flight is sampled at 1~Hz if
+  \[
+  \frac{N-1}{t_N-t_1} \ge \cleanOneHzShare\%,
+  \]
+  where $N$ is the number of kept fixes and $t_1$, $t_N$ are the times, in seconds, of the first and the last.
+  If no second is missing the ratio is $100\%$ (for example, 11 fixes in 10~s); if one in ten is missing, it is $90\%$.
+  This holds for \cleanOneHz{} flights, $\cleanOneHzOfKept\%$ of those left after the six rules above.
+\item\label{r:buchi} \textbf{No gap longer than \cleanMaxGap~s.} No more than \cleanMaxGap~s may pass between two kept fixes. We chose such a short threshold because during a long gap the pilot could start and finish a whole phase without our seeing it.
+  It removes \cleanGap{} flights, $\cleanGapPct\%$ of those at 1~Hz.\\
+  Shorter gaps are left as they are: we do not fill them.
+\end{enumerate}
+
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{lrrr}
+\toprule
+ & & \multicolumn{2}{c}{duration (h)} \\
+\cmidrule(l){3-4}
+flights & number & median & 10--90\% \\
+\midrule
+paraglider IGC tracks & \cleanRaw & \cleanRawDuration \\
+taking off in mainland France (rule~\ref{r:francia}) & \cleanFrance & \cleanFranceDuration \\
+not dropped by the cleaning of the fixes (rules~\ref{r:metri}--\ref{r:terra}) & \cleanKept & \cleanKeptDuration \\
+at 1~Hz and with no gap longer than \cleanMaxGap~s (rules~\ref{r:hz}--\ref{r:buchi}) & \textbf{\cleanStudy} & \cleanStudyDuration \\
+\midrule
+possible neighbours: every flight not dropped, abroad too & \cleanNeighbours & \cleanNeighboursDuration \\
+\bottomrule
+\end{tabular}
+\caption{How many flights are left after each part of the cleaning, and their duration. From the first to the fourth row the flights shrink step by step: each row starts from the flights of the row above and keeps only those that meet the rules in brackets. In bold, the flights we study. The last row is a separate set: the flights we compare each of these with, to decide whether the pilot flew alone. They are the \cleanKept{} of the third row plus \cleanAbroad{} that took off elsewhere, cleaned in the same way.}
+\label{tab:pulizia}
+\end{table}
+
+The code is in \texttt{src/clean/clean.py}, and each rule has a test in \texttt{tests/clean/test\_clean.py}.
+
+\section{Terrain}
+We divide the terrain into four classes by altitude, with the thresholds of Hernández-Aguayo, Cristelli and Benzaquen~\cite{hernandez2026} (their \href{https://arxiv.org/html/2608.00241v2\#S2.E1}{eq.~1}).
+
+\begin{enumerate}
+\item \textbf{Class of a point of the terrain.} The altitudes are the official ones of IGN, the French public mapping agency~\cite{bdalti}: one every 25~m (appendix~\ref{app:dem}). For each 25~m cell we take the mean altitude of the $\terrainSquare \times \terrainSquare$~km square centred on it\footnote{We use the mean of the square and not the altitude of the single 25~m cell because the class must describe the area: a narrow valley floor in the middle of the Alps is not plains.}: below \terrainPlainsMax~m it is plains, between \terrainPlainsMax{} and \terrainHillsMax~m hills, between \terrainHillsMax{} and \terrainLowMax~m low mountains, from \terrainLowMax~m up high mountains (figure~\ref{fig:terreno}).
+  The mean is taken over the 25~m cells of the square that have an altitude\footnote{When a cell has no altitude, it is usually not because of an error. The IGN data stop a little beyond the border, so a square near the border can include cells in Spain, Italy or Switzerland, for which we have no altitude. The same happens on the coast, where part of the square is sea.}. If they are fewer than half, the 25~m cell at the centre gets no class: we know too little about its surroundings.
+\item \textbf{Class of a fix.} It is the class of the 25~m cell it falls in. Fixes over the sea, beyond the border or on a 25~m cell with no class have none: they are $\terrainFixesNone\%$ of the fixes.
+\item \textbf{Class of a flight.} It is the class of at least $\terrainShare\%$ of all its fixes, including those with no class. For example, a flight with $75\%$ of its fixes over plains and $25\%$ over the sea is not a plains flight. If no class reaches $\terrainShare\%$, the flight is mixed. Table~\ref{tab:soglie} gives how many flights fall in each class.
+
+The $\terrainShare\%$ threshold is still provisional (table~\ref{tab:soglie}). Lowering it would give us more flights, above all in the high mountains, where there are few now: at $50\%$ they would more than double. But at $50\%$ a flight may have spent the other half of its time over other terrain, and the comparison between terrains would be biased. With $\terrainShare\%$, each flight stayed over the same terrain almost all the time.
+\end{enumerate}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.62\textwidth]{fig/terrain_en.pdf}
+\caption{The class of every point of mainland France, in Lambert-93 coordinates. Of the 25~m cells with an IGN altitude, $\terrainCellsPlains\%$ are plains, $\terrainCellsHills\%$ hills, $\terrainCellsLow\%$ low mountains and $\terrainCellsHigh\%$ high mountains. In grey where there is no class.}
+\label{fig:terreno}
+\end{figure}
+
+
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\input{tables/terrain_thresholds_en.tex}
+\caption{The \cleanStudy{} flights to study, by class, as the minimum share of fixes required of a flight varies. We use $\terrainShare\%$. Mixed flights are not used in the comparison between terrains. The two most frequent classes of a mixed flight are almost always hills and low mountains ($\terrainMixedHillsLow\%$ of the cases) or low and high mountains ($\terrainMixedLowHigh\%$).
+Mixed flights are also longer (median duration \terrainMixedHours~h against \terrainPureHours~h for the others): those who fly longer cross more terrain.}
+\label{tab:soglie}
+\end{table}
+
+
+
+
+The code is in \texttt{src/terrain/terrain.py}, with the tests in \texttt{tests/terrain/test\_terrain.py}.
+
+\section{Flight phases}
+\section{Motion and terrain}
+\section{Ridges}
+\section{Groups}
+\section{Alone and in groups over the plains}
+
+\appendix
+\section{From GPS coordinates to metres}
+\label{app:lambert}
+The logger writes latitude $\varphi$ and longitude $\lambda$ in degrees, on a curved Earth.
+What we need instead are points $(x, y)$ in metres on a plane, because there the distance between two points is given by Pythagoras:
+\[
+d = \sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2}.
+\]
+
+\paragraph{Why Lambert-93.}
+We use the Lambert-93 projection (EPSG:2154), the official map of France, for four reasons.
+\begin{itemize}
+\item A single plane for the whole of mainland France: Euclidean distances hold both between two times of the same flight (MSD, diffusivity) and between two different pilots at the same time (groups).
+  A local plane around each take-off would make smaller errors on distances, but would give each flight its own frame.
+\item It is conformal: it preserves angles, so flight directions are correct (needed for the autocorrelation of the direction).
+\item The IGN digital terrain model, from which we derive terrain and ridges, is given in Lambert-93: a fix can be looked up on the map with no further conversion.
+\item The error on distances is small (below).
+\end{itemize}
+
+\paragraph{How it works.}
+A cone cuts the Earth along two parallels. Each point of the Earth is carried onto the cone; the cone is then cut along a generatrix and unrolled onto the plane.
+Unrolling is exact, because the cone is curved in one direction only. The Earth is curved in two, and it is in the step from the Earth to the cone that the distortions arise.
+The references are these.
+\begin{itemize}
+\item Standard parallels: $\varphi_1 = 49^\circ$N and $\varphi_2 = 44^\circ$N.
+\item Central point: $\varphi_0 = 46.5^\circ$N, $\lambda_0 = 3^\circ$E. It is given the coordinates $x = 700$~km, $y = 6600$~km: a constant shift, which makes all coordinates in France positive and does not change distances. The point $(0, 0)$ of the map thus falls in the Gulf of Guinea ($6^\circ$S, $1.4^\circ$W), far from France (figure~\ref{fig:lambert}).
+\item Shape of the Earth: the GRS80 ellipsoid (RGF93 datum, which differs from the WGS84 of GPS receivers by a few centimetres).
+\end{itemize}
+
+\paragraph{The formula.}
+On the unrolled cone a point has polar coordinates: the distance $\rho$ from the apex, which depends only on latitude, and the angle $\theta$ from the central meridian, proportional to longitude. From these one gets $x$ and $y$, with angles in radians:
+\[
+\begin{aligned}
+x &= 700\,000 + \rho(\varphi)\,\sin\theta, \\
+y &= 6\,600\,000 + \rho(\varphi_0) - \rho(\varphi)\,\cos\theta,
+\end{aligned}
+\qquad
+\theta = n\,(\lambda - \lambda_0),
+\qquad
+\rho(\varphi) = \frac{r(\varphi_1)}{n}\; e^{\,n\,[\psi(\varphi_1) - \psi(\varphi)]}.
+\]
+Here $r(\varphi)$ is the radius of the parallel at latitude $\varphi$, and $\psi(\varphi)$ is the latitude rescaled so that the map preserves angles:
+\[
+r(\varphi) = \frac{a\cos\varphi}{\sqrt{1 - \epsilon^2\sin^2\varphi}},
+\qquad
+\psi(\varphi) = \operatorname{artanh}(\sin\varphi) - \epsilon\,\operatorname{artanh}(\epsilon\sin\varphi),
+\]
+with $a = 6\,378\,137$~m (semi-major axis) and $\epsilon = 0.0818$ (eccentricity) of the GRS80 ellipsoid.
+The constant $n$ says how open the cone is, and follows from requiring lengths to be exact on both standard parallels:
+\[
+n = \frac{\ln r(\varphi_1) - \ln r(\varphi_2)}{\psi(\varphi_2) - \psi(\varphi_1)} \simeq 0.7256.
+\]
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/lambert_en.pdf}
+\caption{Mainland France in Lambert-93 coordinates. On the left the whole map, with the point $(0, 0)$; on the right the zoom, with the central point $(\varphi_0, \lambda_0)$ and the two standard parallels, where lengths are exact.}
+\label{fig:lambert}
+\end{figure}
+
+\paragraph{Error on distances.}
+On the two standard parallels lengths are exact. Elsewhere a true length $\ell$ becomes $k\,\ell$ on the map, with $k$ depending only on latitude.
+Between the two parallels the cone runs inside the Earth and shortens lengths; outside them it runs outside and lengthens them:
+
+\begin{center}
+\begin{tabular}{lccccc}
+\toprule
+latitude & \cleanLambertLatitudes \\
+\midrule
+$k-1$ (m per km) & \cleanLambertScale \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In mainland France the error is therefore at most $0.3\%$.
+Within a flight the latitude changes little and $k$ is nearly constant: all distances are scaled by the same factor.
+A constant factor shifts $\mathrm{MSD}(\tau)$ by at most $0.6\%$ and leaves the slope $\alpha$ unchanged.
+
+The conversion is done with the \texttt{pyproj} library. Coordinates are rounded to the metre, below the GPS precision, and are absolute (not relative to the take-off).
+
+\section{The terrain model}
+\label{app:dem}
+For terrain and ridges we use the BD ALTI\textsuperscript{\textregistered} v2 of IGN, the French public mapping agency (open licence)~\cite{bdalti}.
+It is a grid of bare-ground altitudes, without buildings or trees, with one cell every 25~m, already in Lambert-93.
+
+\paragraph{How it is supplied.}
+IGN distributes it in 96 compressed archives, one per département.
+Each archive holds tiles of $25 \times 25$~km, that is $1000 \times 1000$ cells, written as text files: a header with the position of the corner and the cell size, then one altitude per cell.
+Mainland France takes 1\,856 tiles.
+Here is the start of a tile in Savoie, first six columns only. The file is called
+\begin{center}\small\texttt{BDALTIV2\_25M\_FXX\_0925\_6525\_MNT\_LAMB93\_IGN69.asc}\end{center}
+
+\begin{center}
+\small
+\begin{verbatim}
+ncols        1000
+nrows        1000
+xllcorner    924987.5
+yllcorner    6500012.5
+cellsize     25.0
+NODATA_value -99999.00
+ 540.96 543.72 547.58 548.62 551.52 555.16 ...
+ 542.54 544.90 547.97 549.45 552.23 555.97 ...
+ 543.66 546.40 548.45 550.51 553.46 557.49 ...
+\end{verbatim}
+\end{center}
+
+The first six lines give how many columns and rows the grid has, where the lower-left corner is (in Lambert-93 metres), the cell size, and the value used for cells with no data.
+Then comes one line of altitudes for each row of the grid, from north to south, in metres.
+The file name gives the upper-left corner in km: $x = 925$, $y = 6525$.
+
+\paragraph{Why and how we converted it.}
+Reading the text files at every use is slow: the archive must be unpacked and a million numbers written as text must be parsed.
+For this reason each tile was rewritten once as a GeoTIFF, a compressed binary format that also stores the projection and the position and is read in an instant.
+The conversion does not change the values: on 12 tiles taken at random, compared cell by cell with the original, missing cells and position match and altitudes differ by at most $10^{-4}$~m.
+
+\paragraph{Anomalous values.}
+Some IGN grids contain wrong altitudes that are not marked as missing.
+In 41 tiles there are cells below $-20$~m, down to $-1277$~m in a tile of the Pyrenees: we treat them as missing.
+The sea and the areas beyond the border are not marked as missing either: they have altitude 0. We therefore treat every cell at altitude 0 as missing.
+A tile that straddles several départements appears in several archives, sometimes in different editions (53 tiles, up to 59~m of difference on one cell but less than 1~m on a 5~km mean): we use only one.
+The highest altitude is 4\,778~m, in the tile of Mont Blanc (the summit is at 4\,808~m, but a 25~m cell gives a mean altitude).
+
+\section{What the cleaned data look like}
+\label{app:dati}
+The cleaning writes two tables (Parquet format).
+The first, \texttt{flights.parquet}, has one row for each raw file, including the dropped ones: how many fixes are left after each step, sampling rate, start time, duration and verdict.
+Table~\ref{tab:flights} shows four of them, one per case: a flight at 1~Hz, one recorded every 5~s, one outside France (with no counts: it is in the table \texttt{flights\_abroad.parquet}, built in the same way) and one \texttt{never moves}.
+This last verdict means that no \cleanGroundWindow~s window shows any movement: the pilot stayed still or, as here, the logger records too rarely (one fix every 60~s).
+
+\begin{table}[ht]
+\centering
+\small
+\input{tables/flights_example.tex}
+\caption{Four rows of \texttt{flights.parquet}, one per column. The \texttt{n\_} counts are the fixes after each step: B records, valid fixes, in time order, without jumps, without the stretches on the ground. \texttt{start\_utc\_s} is the UTC time of the first kept fix, in seconds from midnight.}
+\label{tab:flights}
+\end{table}
+
+The second holds the fixes of the kept flights, one row per fix (table~\ref{tab:fixes}).
+The time \texttt{t} restarts from 0 in each flight, the positions \texttt{x}, \texttt{y} are in Lambert-93 metres, \texttt{z} is the GPS altitude and \texttt{zb} the barometric one.
+The UTC time of a fix is the date plus \texttt{start\_utc\_s} plus \texttt{t}.
+
+\begin{table}[ht]
+\centering
+\small
+\input{tables/fixes_example.tex}
+\caption{The first six fixes of the 1~Hz flight of table~\ref{tab:flights}.}
+\label{tab:fixes}
+\end{table}
+
+\begin{thebibliography}{9}
+\bibitem{hernandez2026}
+C.~Hernández-Aguayo, M.~Cristelli and M.~Benzaquen,
+\emph{From Flight Logs to Atmospheric Science: Paragliders as Convection Sensors for Identifying Thermal Predictors},
+\href{https://arxiv.org/abs/2608.00241}{arXiv:2608.00241} (2026).
+
+\bibitem{bdalti}
+Institut national de l'information géographique et forestière (IGN),
+\emph{BD ALTI\textsuperscript{\textregistered}}, version 2, 25~m digital terrain model,
+\href{https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-ALTI}{cartes.gouv.fr}.
+\end{thebibliography}
+
+\end{document}
