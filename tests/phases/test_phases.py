@@ -186,14 +186,18 @@ def test_threshold_counts_of_a_circling_flight():
 def test_agreement_and_confusion_by_hand():
     a = np.array([0, 0, 1, 1, 2, 2, 2, -1])
     b = np.array([0, 1, 1, 1, 2, 0, -1, 2])  # the last two seconds are labelled by one path only
-    assert compare.agreement(a, b) == (4, 6)
-    assert compare.confusion(a, b).tolist() == [[1, 1, 0], [0, 2, 0], [1, 0, 1]]  # rows a, columns b
+    table = compare.confusion(a, b)
+    assert table.tolist() == [[1, 1, 0], [0, 2, 0], [1, 0, 1]]  # rows a, columns b
+    assert compare.shares(np.r_[0, table.ravel()][None]).tolist() == [4 / 6]  # 4 of the 6 seconds both label
 
 
 def test_phase_stats_leave_out_first_and_last_phase():
     path = np.array([-1, 0, 0, 1, 1, 1, 2, 2, 0, -1])  # climb 2 s, search 3 s, transition 2 s, climb 1 s
-    seconds, count, hist = compare.phase_stats(path)
-    assert seconds.tolist() == [3, 3, 2] and count.tolist() == [2, 1, 1]
-    assert hist[1, 3] == 1 and hist[2, 2] == 1 and hist[0].sum() == 0  # both climbs are the first or last phase
-    assert compare.median_from_histogram(hist[1]) == 3
-    assert compare.median_from_histogram(np.array([0, 1, 0, 1])) == 2  # the values 1 and 3
+    table = compare.run_table(path)
+    assert table["phase"].tolist() == [0, 1, 2, 0] and table["duration"].tolist() == [2, 3, 2, 1]
+    assert table["inside"].tolist() == [False, True, True, False]  # both climbs are the first or last phase
+    stats = compare.describe(table)
+    assert stats["share"] == {"climb": 3 / 8, "search": 3 / 8, "transition": 2 / 8}
+    assert stats["median_duration_s"]["search"] == 3 and np.isnan(stats["median_duration_s"]["climb"])
+    # climbs of 1 and 3 s inside the flight: the median is 2
+    assert compare.describe(compare.run_table(np.array([1, 0, 2, 0, 0, 0, 2, 1])))["median_duration_s"]["climb"] == 2

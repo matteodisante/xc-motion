@@ -39,6 +39,7 @@ Output: /Volumes/SSD_DATA/xc-motion/phases/compare.json, with
 Run: ../xc-lab/common/memguard.sh 8 uv run python -m src.phases.compare
 """
 import json
+from collections import defaultdict
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -64,74 +65,53 @@ EXAMPLE = 20297429
 """the flight of the figures of methods_pdfs/phase_labelling, whose labels by Vilpellet are in xc-lab"""
 WORKERS = 6
 """processes: each takes about 1 GB"""
-LONGEST = 40000
-"""s, durations from here on go into one bin of the histograms"""
 
 _cache = {}  # per process: what is read once
 
 
 # ---- metrics: paths are arrays of 0, 1, 2 (climb, search, transition) and -1 for "no label" -------------------
 
-def agreement(a, b):
-    """Seconds with the same phase and seconds labelled by both, of two paths of equal length."""
-    both = (a >= 0) & (b >= 0)
-    return int(np.sum(a[both] == b[both])), int(both.sum())
-
-
 def confusion(a, b):
-    """Seconds in each pair of phases, as a 3 x 3 table: rows the phase in a, columns the phase in b."""
+    """Seconds in each pair of phases, as a 3 x 3 table: rows the phase in a, columns the phase in b. Only the seconds
+    labelled in both count."""
     both = (a >= 0) & (b >= 0)
     return np.bincount(3 * a[both] + b[both], minlength=9).reshape(3, 3)
 
 
-def phase_stats(path):
-    """Seconds, number of phases and histogram of the durations of a path, for each phase; the path is cut to the
-    first and last second with a label. The first and the last phase are left out of the histogram."""
-    seconds = np.zeros(3, np.int64)
-    count = np.zeros(3, np.int64)
-    hist = np.zeros((3, LONGEST), np.int64)
+def run_table(path):
+    """One row per phase of a path cut to its first and last labelled second: phase, duration (s) and `inside`, False
+    for the first and the last phase (cut by the ends, so left out of the durations)."""
     labelled = np.flatnonzero(path >= 0)
-    if len(labelled) == 0:
-        return seconds, count, hist
-    path = path[labelled[0]:labelled[-1] + 1]
-    first, last, phase = runs(path)
-    keep = phase >= 0
-    for k in range(3):
-        seconds[k] = np.sum(path == k)
-        count[k] = np.sum(phase == k)
-    inside = keep.copy()
+    first, last, phase = runs(path[labelled[0]:labelled[-1] + 1])
+    inside = np.ones(len(phase), bool)
     inside[[0, -1]] = False
-    for k in range(3):
-        duration = (last - first + 1)[inside & (phase == k)]
-        hist[k] = np.bincount(np.minimum(duration, LONGEST - 1), minlength=LONGEST)
-    return seconds, count, hist
+    keep = phase >= 0
+    return pd.DataFrame({"phase": phase[keep], "duration": (last - first + 1)[keep].astype(np.int32),
+                         "inside": inside[keep]})
 
 
-def median_from_histogram(hist):
-    """Median of the values (0, 1, 2, ...) that occur hist[0], hist[1], ... times; nan with no value."""
-    n = hist.sum()
-    if n == 0:
-        return float("nan")
-    so_far = np.cumsum(hist)
-    low, high = np.searchsorted(so_far, [(n - 1) // 2 + 1, n // 2 + 1])
-    return (low + high) / 2
-
-
-def describe(seconds, count, hist):
-    """Phases per hour, share of the time and median duration (s) of the summed stats of a labelling."""
+def describe(table):
+    """Phases per hour, share of the time and median duration (s) of a labelling, from its run tables."""
+    by_phase = table.groupby("phase")
+    seconds = by_phase["duration"].sum().reindex(range(3), fill_value=0).to_numpy()
+    count = by_phase.size().reindex(range(3), fill_value=0).to_numpy()
+    median = table[table["inside"]].groupby("phase")["duration"].median().reindex(range(3)).to_numpy()
     hours = seconds.sum() / 3600
-    names = ["all"] + PHASES
-    return {
-        "phases_per_hour": dict(zip(names, [count.sum() / hours] + list(count / hours))),
-        "share": dict(zip(PHASES, seconds / seconds.sum())),
-        "median_duration_s": dict(zip(PHASES, [median_from_histogram(h) for h in hist])),
-    }
+    return {"phases_per_hour": dict(zip(["all"] + PHASES, [count.sum() / hours] + list(count / hours))),
+            "share": dict(zip(PHASES, seconds / seconds.sum())), "median_duration_s": dict(zip(PHASES, median))}
 
 
-def describe_agreement(same, total, confusion_seconds, per_flight):
-    """Pooled agreement, agreement per flight (median and 10th percentile) and the confusion table."""
-    return {"same": same / total, "flight_median": float(np.median(per_flight)),
-            "flight_p10": float(np.percentile(per_flight, 10)), "confusion_seconds": confusion_seconds.tolist()}
+def shares(rows):
+    """Share of the seconds with the same phase in each row of (flight, the 9 numbers of a confusion table)."""
+    counts = rows[:, 1:].reshape(-1, 3, 3)
+    return np.trace(counts, axis1=1, axis2=2) / counts.sum(axis=(1, 2))
+
+
+def describe_agreement(rows):
+    """Agreement pooled over all seconds, agreement per flight (median and 10th percentile) and the confusion table."""
+    counts = rows[:, 1:].reshape(-1, 3, 3).sum(axis=0)
+    return {"same": np.trace(counts) / counts.sum(), "flight_median": float(np.median(shares(rows))),
+            "flight_p10": float(np.percentile(shares(rows), 10)), "confusion_seconds": counts.tolist()}
 
 
 # ---- Vilpellet's labels and their clock -------------------------------------------------------------------------------------------------
@@ -192,69 +172,37 @@ def his_path(flight, lag, t0, n):
 # ---- one file of flights ----------------------------------------------------------------------------------------
 
 def compare_part(job):
-    """Everything to sum over the flights of one file of symbols (see main)."""
+    """For the flights of one file of symbols, three things, each by labelling: ("A", vote) for all the flights,
+    ("B", vote) and ("B", "vilpellet") for the flights he labels, on the seconds both label.
+    runs: the run_table of the paths. confusions: one row per flight, (flight, the 9 numbers of confusion(reference,
+    path)), the reference being vote 30 in A and Vilpellet in B. lags: flight, lag, minus ground_phase_start_s."""
     part, model = job
-    flights = list(read_symbols(part))
-    paths = {}
-    for flight, t0, symbols in flights:
+    his_flights = set(his_runs()[0].tolist())
+    runs_of, confusions, lags = defaultdict(list), defaultdict(list), []
+    for flight, t0, symbols in read_symbols(part):
         best = best_path(symbols, *model)
-        paths[flight] = {vote: majority(best, vote).astype(np.int8) for vote in VOTES}
-
-    result = {"flights": len(flights), "A_stats": {v: [np.zeros(3, np.int64), np.zeros(3, np.int64),
-                                                        np.zeros((3, LONGEST), np.int64)] for v in VOTES},
-              "A_confusion": {v: np.zeros((3, 3), np.int64) for v in VOTES if v != VOTE},
-              "A_same": {v: 0 for v in VOTES if v != VOTE}, "A_total": 0,
-              "A_flight": {v: [] for v in VOTES if v != VOTE}}
-    for flight, t0, symbols in flights:
-        reference = paths[flight][VOTE]
-        result["A_total"] += len(reference)
+        paths = {vote: majority(best, vote).astype(np.int8) for vote in VOTES}
         for vote in VOTES:
-            for total, new in zip(result["A_stats"][vote], phase_stats(paths[flight][vote])):
-                total += new
+            runs_of["A", vote].append(run_table(paths[vote]))
             if vote != VOTE:
-                same, n = agreement(reference, paths[flight][vote])
-                result["A_same"][vote] += same
-                result["A_confusion"][vote] += confusion(reference, paths[flight][vote])
-                result["A_flight"][vote].append(same / n)
-
-    # B: the flights Vilpellet labels
-    in_part = np.array([f for f, _, _ in flights])
-    his = set(np.intersect1d(in_part, his_runs()[0]))
-    result["B_flights"] = len(his)
-    result["B_lag"] = []  # flight, lag, minus ground_phase_start_s
-    result["B_stats"] = {k: [np.zeros(3, np.int64), np.zeros(3, np.int64), np.zeros((3, LONGEST), np.int64)]
-                         for k in list(VOTES) + ["vilpellet"]}
-    result["B_confusion"] = {v: np.zeros((3, 3), np.int64) for v in VOTES}
-    result["B_same"], result["B_total"] = {v: 0 for v in VOTES}, 0
-    result["B_flight"] = {v: [] for v in VOTES}
-    result["B_flight_ids"] = []
-    if len(his) == 0:
-        return result
-    for flight, t0, symbols in flights:
-        if flight not in his:
+                confusions["A", vote].append([flight, *confusion(paths[VOTE], paths[vote]).ravel()])
+        if int(flight) not in his_flights:
             continue
         clock = lag_of(int(flight))
-        result["B_lag"].append((int(flight), *(clock or (np.nan, np.nan))))
+        lags.append((int(flight), *(clock or (np.nan, np.nan))))
         if clock is None:
             continue
-        lag = clock[0]
-        his_labels = his_path(flight, lag, t0, len(symbols))
+        his_labels = his_path(flight, clock[0], t0, len(symbols))
         both = his_labels >= 0
         if not both.any():
             continue
-        result["B_flight_ids"].append(int(flight))
-        result["B_total"] += int(both.sum())
-        for k, new in zip(result["B_stats"]["vilpellet"], phase_stats(his_labels)):
-            k += new
+        runs_of["B", "vilpellet"].append(run_table(his_labels))
         for vote in VOTES:
-            ours_labels = np.where(both, paths[flight][vote], -1).astype(np.int8)
-            same, n = agreement(his_labels, ours_labels)
-            result["B_same"][vote] += same
-            result["B_confusion"][vote] += confusion(his_labels, ours_labels)
-            result["B_flight"][vote].append(same / n)
-            for k, new in zip(result["B_stats"][vote], phase_stats(ours_labels)):
-                k += new
-    return result
+            ours = np.where(both, paths[vote], -1).astype(np.int8)
+            runs_of["B", vote].append(run_table(ours))
+            confusions["B", vote].append([flight, *confusion(his_labels, ours).ravel()])
+    return ({key: pd.concat(tables) for key, tables in runs_of.items()}, {key: np.array(r) for key, r in confusions.items()},
+            pd.DataFrame(lags, columns=["flight", "lag", "guess"]))
 
 
 def main():
@@ -264,39 +212,38 @@ def main():
     with Pool(WORKERS) as pool:
         results = pool.map(compare_part, [(part, model) for part in parts], chunksize=1)
 
-    def stats(key, vote):
-        return [sum(r[key][vote][i] for r in results) for i in range(3)]
+    tables, rows = defaultdict(list), defaultdict(list)
+    for part_runs, part_confusions, _ in results:
+        for key, table in part_runs.items():
+            tables[key].append(table)
+        for key, r in part_confusions.items():
+            rows[key].append(r)
+    lags = pd.concat([r[2] for r in results])
+    tables = {key: pd.concat(t) for key, t in tables.items()}
+    rows = {key: np.vstack(r) for key, r in rows.items()}
+    del results
 
+    seconds = int(tables["A", VOTE]["duration"].sum())
     others = [v for v in VOTES if v != VOTE]
-    all_seconds = sum(r["A_total"] for r in results)
-    a_stats = {v: stats("A_stats", v) for v in VOTES}
     compare = {
         "votes": list(VOTES), "reference_vote": VOTE,
         "all_flights": {
-            "flights": sum(r["flights"] for r in results), "seconds": int(all_seconds),
-            "hours": all_seconds / 3600,
-            "agreement": {f"{v}_vs_{VOTE}": describe_agreement(
-                sum(r["A_same"][v] for r in results), all_seconds, sum(r["A_confusion"][v] for r in results),
-                np.concatenate([r["A_flight"][v] for r in results])) for v in others},
-            "labelling": {f"vote_{v}": describe(*a_stats[v]) for v in VOTES}}}
+            "flights": len(rows["A", others[0]]), "seconds": seconds, "hours": seconds / 3600,
+            "agreement": {f"{v}_vs_{VOTE}": describe_agreement(rows["A", v]) for v in others},
+            "labelling": {f"vote_{v}": describe(tables["A", v]) for v in VOTES}}}
 
-    lags = pd.DataFrame([row for r in results for row in r["B_lag"]], columns=["flight", "lag", "guess"]).dropna()
-    b_seconds = sum(r["B_total"] for r in results)
-    b_stats = {k: stats("B_stats", k) for k in list(VOTES) + ["vilpellet"]}
-    ids = np.concatenate([r["B_flight_ids"] for r in results]).astype(int)
-    example = np.flatnonzero(ids == EXAMPLE)
+    lagged = lags.dropna()
+    example = rows["B", VOTE][:, 0] == EXAMPLE
     compare["vilpellet"] = {
-        "common_flights": len(ids), "common_seconds": int(b_seconds),
+        "common_flights": len(rows["B", VOTE]), "common_seconds": int(rows["B", VOTE][:, 1:].sum()),
         "alignment": {
-            "his_flights": sum(r["B_flights"] for r in results), "with_clock": len(lags),
-            "lag_equals_minus_ground_start": float((lags["lag"] == lags["guess"]).mean()),
-            "lag_quantiles": {str(q): float(lags["lag"].quantile(q)) for q in [0.01, 0.1, 0.5, 0.9, 0.99]}},
-        "agreement": {str(v): describe_agreement(
-            sum(r["B_same"][v] for r in results), b_seconds, sum(r["B_confusion"][v] for r in results),
-            np.concatenate([r["B_flight"][v] for r in results])) for v in VOTES},
-        "labelling": {**{f"vote_{v}": describe(*b_stats[v]) for v in VOTES}, "vilpellet": describe(*b_stats["vilpellet"])},
-        "example_flight": {"flight_id": EXAMPLE, **{str(v): float(np.concatenate([r["B_flight"][v] for r in results])[example[0]])
-                                                     for v in VOTES}} if len(example) else None}
+            "his_flights": len(lags), "with_clock": len(lagged),
+            "lag_equals_minus_ground_start": float((lagged["lag"] == lagged["guess"]).mean()),
+            "lag_quantiles": {str(q): float(lagged["lag"].quantile(q)) for q in [0.01, 0.1, 0.5, 0.9, 0.99]}},
+        "agreement": {str(v): describe_agreement(rows["B", v]) for v in VOTES},
+        "labelling": {**{f"vote_{v}": describe(tables["B", v]) for v in VOTES}, "vilpellet": describe(tables["B", "vilpellet"])},
+        "example_flight": {"flight_id": EXAMPLE, **{str(v): float(shares(rows["B", v][example])[0]) for v in VOTES}}
+                          if example.any() else None}
     (OUT / "compare.json").write_text(json.dumps(compare, indent=1))
     print(json.dumps(compare["vilpellet"]["alignment"], indent=1))
     print({k: v["same"] for k, v in compare["all_flights"]["agreement"].items()})
