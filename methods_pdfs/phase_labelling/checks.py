@@ -25,7 +25,7 @@ FLIGHTS = 400
 FILES = 40
 SEED = 2026
 MOVED = {"TURN_MAX": (0.17, 0.25), "WINDOW": (20, 28, 40), "SHARE": (0.8, 0.95), "STRONGEST": (10, 20, 30),
-         "TURN_STEP": (2, 4), "VOTE": (15, 30, 60)}
+         "TURN_STEP": (2, 4), "VOTE": (15, 45, 60)}
 
 
 def draw_flights():
@@ -77,7 +77,7 @@ def phases_of(flights, model=None):
     for (seconds, symbols), flight in zip(made, flights):
         phase = np.full(int(flight[0][-1]) + 1, -1)
         if len(symbols):
-            phase[seconds.astype(int)] = label.majority(hmm.best_path(symbols, *model))
+            phase[seconds.astype(int)] = label.majority(hmm.best_path(symbols, *model), label.VOTE)  # read now: VOTE may be moved
         out.append(phase)
     return out, model, rounds
 

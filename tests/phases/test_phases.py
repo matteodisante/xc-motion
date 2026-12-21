@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.phases import label, thresholds, train, variables
+from src.phases import compare, label, thresholds, train, variables
 from src.phases.hmm import best_path, expected_counts, new_model
 
 
@@ -181,3 +181,19 @@ def test_threshold_counts_of_a_circling_flight():
     _, circle, straight, same_side = thresholds.flight_counts(np.arange(300.0), x, y)
     assert thresholds.circle_time(circle) == 25
     assert straight[0] == straight.sum() and same_side[-1] == same_side.sum()
+
+
+def test_agreement_and_confusion_by_hand():
+    a = np.array([0, 0, 1, 1, 2, 2, 2, -1])
+    b = np.array([0, 1, 1, 1, 2, 0, -1, 2])  # the last two seconds are labelled by one path only
+    assert compare.agreement(a, b) == (4, 6)
+    assert compare.confusion(a, b).tolist() == [[1, 1, 0], [0, 2, 0], [1, 0, 1]]  # rows a, columns b
+
+
+def test_phase_stats_leave_out_first_and_last_phase():
+    path = np.array([-1, 0, 0, 1, 1, 1, 2, 2, 0, -1])  # climb 2 s, search 3 s, transition 2 s, climb 1 s
+    seconds, count, hist = compare.phase_stats(path)
+    assert seconds.tolist() == [3, 3, 2] and count.tolist() == [2, 1, 1]
+    assert hist[1, 3] == 1 and hist[2, 2] == 1 and hist[0].sum() == 0  # both climbs are the first or last phase
+    assert compare.median_from_histogram(hist[1]) == 3
+    assert compare.median_from_histogram(np.array([0, 1, 0, 1])) == 2  # the values 1 and 3

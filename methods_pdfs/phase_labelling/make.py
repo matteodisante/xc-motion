@@ -1,6 +1,8 @@
 """Everything in phase_labelling.tex that comes from the code: the constants and the results of the two examples
 (numbers.tex), the functions shown in the text (code/*.py) and the figures. So the text says what the code does.
-The thresholds found in the data come from thresholds.json, written by src/phases/thresholds.py on the external disk, and the checks on many flights from checks.json, written by checks.py.
+The thresholds found in the data come from thresholds.json, written by src/phases/thresholds.py on the external disk, the final
+model and its training from model.json (src/phases/train.py), the comparisons of the appendix from compare.json
+(src/phases/compare.py), and the checks on many flights from checks.json, written by checks.py.
 
 The real flight is the one saved by the November work in xc-lab, with the phases of Vilpellet's own model.
 
@@ -22,6 +24,7 @@ HERE = Path(__file__).parent
 EXAMPLE = HERE / "../../../xc-lab/methods/phase-labelling/out/example.npz"
 SHOWN = (1700, 2700)  # s, the part of the flight in the figure
 COLORS = ["#1BAF7A", "#EB6834", "#2A78D6"]  # climb, search, transition
+VILPELLET_VOTE = 45  # s on each side, the vote of Vilpellet's code: the check that our code reproduces his uses his parameters
 
 # The small example: two phases (climb, transition), two symbols (0 = goes down, 1 = goes up).
 TOY_SYMBOLS = np.array([1, 1, 0, 1, 1, 0, 0, 0], np.uint8)
@@ -55,25 +58,11 @@ def toy_numbers():
     }
 
 
-def train_on(symbols):
-    """The rounds of train.train() on a single flight."""
-    model = train.first_model()
-    for round_ in range(1, train.MAX_ROUNDS + 1):
-        *counts, _ = hmm.expected_counts(symbols, *model)
-        updated = hmm.new_model(*counts)
-        change = max(np.abs(new - old).max() for new, old in zip(updated, model))
-        model = updated
-        if change < train.TOLERANCE:
-            return model, round_
-    raise RuntimeError("not converged")
-
-
-def phases_of(flight):
-    """Train on the flight and label it: the seconds with a phase, symbols, Viterbi path, voted path, rounds."""
+def phases_of(flight, model):
+    """Label the flight with the final model: the seconds with a phase, symbols, Viterbi path, voted path."""
     seconds, symbols = variables.flight_symbols(*(flight[c].to_numpy() for c in ["t", "x", "y", "z"]))
-    model, rounds = train_on(symbols)
     path = hmm.best_path(symbols, *model)
-    return seconds.astype(int), symbols, path, label.majority(path), rounds
+    return seconds.astype(int), symbols, path, label.majority(path)
 
 
 def draw_thresholds(counts):
@@ -129,9 +118,10 @@ def missing_seconds():
             "missAll": f"{100 * (1 - (study['n_kept'] - 1).sum() / study['duration_s'].sum()):.1f}"}
 
 
-def learned_tables(model):
-    """The model learned by checks.py, as rows of LaTeX tables: emit and move in percent, mean durations in s."""
-    _, move, emit = (np.array(table) for table in model)
+def learned_tables(record):
+    """The final model of src/phases/train.py (model.json), as rows of LaTeX tables: emit and move in percent, mean
+    durations in s, start in percent; then the flights and the rounds of the training."""
+    start, move, emit = (np.array(record[name]) for name in ("start", "move", "emit"))
     rows = []
     for symbol in range(8):
         variables_ = [str(symbol // 4), str(symbol // 2 % 2), str(symbol % 2)]
@@ -140,7 +130,49 @@ def learned_tables(model):
     stay = [f"{1 / (1 - move[i, i]):.0f}" for i in range(3)]
     return {"learnedEmit": "".join(rows), "learnedMoveClimb": moves[0], "learnedMoveSearch": moves[1],
             "learnedMoveTransition": moves[2], "learnedLastsClimb": stay[0], "learnedLastsSearch": stay[1],
-            "learnedLastsTransition": stay[2]}
+            "learnedLastsTransition": stay[2], "learnedStart": "{}\\%, {}\\% e {}\\%".format(*(f"{100 * p:.0f}" for p in start)),
+            "learnedFlights": f"{record['flights']:,}".replace(",", "\\,"), "learnedRounds": len(record["loglik_per_second"])}
+
+
+def draw_loglik(history):
+    """The log-likelihood per second after each round of the final training."""
+    fig, ax = plt.subplots(figsize=(3.6, 2.2))
+    ax.plot(np.arange(1, len(history) + 1), history, color="#333333", marker="o", ms=3, lw=1.2)
+    ax.set(xlabel="giro del training", ylabel="log-verosimiglianza\nper secondo")
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.savefig(HERE / "loglik.pdf", bbox_inches="tight")
+
+
+def comparison_tables(compare):
+    """The two tables of the appendix, from compare.json (src/phases/compare.py): the votes on all the flights, and ours
+    against Vilpellet on the flights both label; then the confusion of our vote against his, in percent of his rows."""
+    names = {"climb": r"\sal", "search": r"\ric", "transition": r"\tra"}
+
+    def rows(labellings, agreements):
+        lines = [" & ".join(["fasi all'ora"] + [f"{l['phases_per_hour']['all']:.0f}" for l in labellings]) + r" \\"]
+        for phase in train.PHASES:
+            lines.append(" & ".join([f"tempo in {names[phase]}{{}} (\\%)"] + [f"{100 * l['share'][phase]:.0f}" for l in labellings]) + r" \\")
+        for phase in train.PHASES:
+            lines.append(" & ".join([f"durata mediana di {names[phase]}{{}} (s)"] + [f"{l['median_duration_s'][phase]:.0f}" for l in labellings]) + r" \\")
+        lines.append(r"\midrule")
+        for key, text in (("same", "secondi uguali (\\%)"), ("flight_median", "per volo: mediana (\\%)"), ("flight_p10", "per volo: 10° percentile (\\%)")):
+            lines.append(" & ".join([text] + ["--" if a is None else f"{100 * a[key]:.0f}" for a in agreements]) + r" \\")
+        return "\n".join(lines)
+
+    votes, ref = compare["votes"], compare["reference_vote"]
+    every = compare["all_flights"]
+    votes_rows = rows([every["labelling"][f"vote_{v}"] for v in votes],
+                      [None if v == ref else every["agreement"][f"{v}_vs_{ref}"] for v in votes])
+    his = compare["vilpellet"]
+    his_rows = rows([his["labelling"][f"vote_{v}"] for v in votes] + [his["labelling"]["vilpellet"]],
+                    [his["agreement"][str(v)] for v in votes] + [None])
+    table = np.array(his["agreement"][str(ref)]["confusion_seconds"], float)
+    table = 100 * table / table.sum(axis=1, keepdims=True)
+    confusion = "\n".join(" & ".join([names[phase]] + [f"{p:.0f}" for p in row]) + r" \\" for phase, row in zip(train.PHASES, table))
+    return {"cmpVotesRows": votes_rows, "cmpHisRows": his_rows, "cmpConfusion": confusion,
+            "cmpFlights": f"{every['flights']:,}".replace(",", "\\,"), "cmpHisFlights": f"{his['common_flights']:,}".replace(",", "\\,"),
+            "cmpVoteLow": votes[0], "cmpVoteHigh": votes[-1],
+            "cmpExample": "--" if his["example_flight"] is None else f"{100 * his['example_flight'][str(VILPELLET_VOTE)]:.0f}"}
 
 
 def strip(ax, seconds, values, colors, name):
@@ -202,13 +234,15 @@ def draw(flight, seconds, symbols, path, voted, his):
 
 def main():
     flight, his = example_flight()
-    seconds, symbols, path, voted, rounds = phases_of(flight)
+    final = json.loads((train.OUT / "model.json").read_text())
+    seconds, symbols, path, voted = phases_of(flight, tuple(np.array(final[name]) for name in ("start", "move", "emit")))
     his = his[seconds]
     draw(flight, seconds, symbols, path, voted, his)
     found = json.loads((variables.OUT / "thresholds.json").read_text())
     counts = [np.array(found[k]) for k in ("turn_counts", "circle_counts", "straight_counts", "same_side_counts")]
     draw_thresholds(counts)
     checks = json.loads((HERE / "checks.json").read_text())
+    draw_loglik(final["loglik_per_second"])
 
     first, last, _ = label.runs(path)
     voted_first, voted_last, _ = label.runs(voted)
@@ -220,12 +254,13 @@ def main():
         "phStrongestMin": int(np.ceil(variables.SHARE * variables.STRONGEST)), "phFirst": variables.FIRST,
         "phStay": train.STAY, "phTolerance": f"{train.TOLERANCE:.4f}", "phMaxRounds": train.MAX_ROUNDS,
         "phVote": label.VOTE, "phVoteAll": 2 * label.VOTE + 1,
-        "exMinutes": f"{len(flight) / 60:.0f}", "exRounds": rounds, "exRuns": len(first),
+        "exMinutes": f"{len(flight) / 60:.0f}", "exRuns": len(first),
         "exShort": int(np.sum(last - first + 1 < 30)), "exVoted": len(voted_first),
         "exVotedShort": int(np.sum(voted_last - voted_first + 1 < 30)),
-        "exAgree": f"{100 * np.mean(voted == his):.0f}",
-        **toy_numbers(), **learned_tables(checks["model"]), **moved_rows(checks["moved"]),
+        "exAgree": f"{100 * np.mean(label.majority(path, VILPELLET_VOTE) == his):.0f}", "exHisVote": VILPELLET_VOTE,
+        **toy_numbers(), **learned_tables(final), **moved_rows(checks["moved"]),
         **threshold_numbers(counts), **missing_seconds(),
+        **comparison_tables(json.loads((train.OUT / "compare.json").read_text())),
     }
     for phase, answers in zip(("Climb", "Search", "Transition"), train.ANSWERS):
         numbers["answers" + phase] = " & ".join(f"{p:.2f}" for p in answers)

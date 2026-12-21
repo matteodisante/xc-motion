@@ -73,7 +73,7 @@ Nessuno ha segnato le fasi a mano. Le ricaviamo dalla traccia con un modello pro
 
 \textbf{Perché serve un modello?} Perché le tre variabili di un secondo, da sole, sono ambigue. Un pilota in climb può smettere di salire per qualche secondo senza aver cambiato fase. L'HMM guarda anche i secondi prima e dopo.
 
-\textbf{Stato.} Il codice è scritto e i test passano, ma il training su tutti i voli non è ancora stato fatto. Le soglie sono misurate su tutti i voli. Le altre prove in questa nota sono su \chFlights{} voli presi a caso, e gli esempi sul volo della figura~\ref{fig:volo}. Restano aperte due scelte, da fare dopo aver letto: quanto deve essere lungo il voto (sezione~\ref{sec:voto}) e quale regola usare per \guillemotleft gira da un lato\guillemotright{} (sezione~\ref{sec:differenze}).
+\textbf{Stato.} Il training è fatto su tutti i \learnedFlights{} voli da studiare, e tutti hanno le loro fasi. Le soglie sono misurate su tutti i voli. Le prove su quanto contano le soglie sono su \chFlights{} voli presi a caso, e gli esempi sul volo della figura~\ref{fig:volo}. Le due scelte che erano aperte sono fatte: il voto è di \phVote~s per lato (sezione~\ref{sec:voto}), e per \guillemotleft gira da un lato\guillemotright{} usiamo la regola del codice di Vilpellet (sezione~\ref{sec:differenze}). I controlli sul modello finale sono nell'appendice~\ref{sec:controlli}.
 
 \section{Come funziona un HMM}
 
@@ -216,7 +216,7 @@ quota di accordo & \phShare\% & di Vilpellet; \textbf{i nostri dati la conferman
 velocità verticale & 0 m/s & dal significato: separa chi sale da chi scende\\
 virate più forti & \phStrongest{} su \phWindow & dal codice di Vilpellet; serve a ignorare le virate deboli, il cui segno è spesso solo rumore\\
 passo della virata & \phTurnStep~s & scelta nostra: in 1~s il pilota fa circa 10~m, e l'errore del GPS, di qualche metro, sembrerebbe una virata; un passo lungo perderebbe i giri stretti\\
-voto (sezione~\ref{sec:voto}) & \phVote~s per lato & dal codice di Vilpellet\\
+voto (sezione~\ref{sec:voto}) & \phVote~s per lato & scelta nostra: quanto la finestra di un simbolo (Vilpellet usa \exHisVote)\\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -286,7 +286,7 @@ Si ferma quando in un giro nessuna probabilità cambia più di \phTolerance. Se 
 
 \subsection{Che cosa impara: un esempio vero}
 \label{sec:imparato}
-Queste sono le tabelle imparate da \chFlights{} voli da studiare presi a caso, dopo \chRounds{} giri (\f{checks.py}). Il modello finale avrà la stessa forma, con i numeri di tutti i voli. Tutto è in percentuale, arrotondato: 0 vuol dire meno di mezzo punto.
+Queste sono le tabelle del modello finale, imparate da tutti i \learnedFlights{} voli da studiare in \learnedRounds{} giri (\f{train.py}, \f{model.json}). Tutto è in percentuale, arrotondato: 0 vuol dire meno di mezzo punto. Le probabilità di partenza sono \learnedStart{} (\sal, \ric, \tra): appena staccato da terra, il pilota è di solito in search.
 
 \begin{center}
 {\small \textbf{Quali simboli dà ogni fase} ($b$, \f{emit})\\[4pt]
@@ -327,9 +327,9 @@ da \textbackslash{} a & \sal & \ric & \tra\\
 
 Il motivo è un'ipotesi dell'HMM che i nostri simboli non rispettano. È la seconda: nota la fase, per il modello ogni simbolo è una prova nuova. Ma ogni simbolo riassume \phWindow~s di traccia, e due secondi vicini ne hanno 29 in comune. Lo stesso indizio viene contato fino a 30 volte, e il modello cambia fase troppo facilmente. Da qui vengono anche i \learnedLastsSearch~s di search: vicino ai cambi fra climb e transition il modello infila molte search brevi.
 
-Vilpellet, nel suo codice, rimedia con un voto, e facciamo lo stesso (\f{majority}): ogni secondo prende la fase più frequente fra i \phVote~s prima, sé stesso e i \phVote~s dopo (\phVoteAll{} in tutto). Nello stesso volo le fasi scendono da \exRuns{} a \exVoted, e coincidono con quelle del codice di Vilpellet, con i suoi parametri, sul \exAgree\% dei secondi. Il voto ha un prezzo: cancella anche fasi brevi vere (sezione~\ref{sec:limiti}).
+Vilpellet, nel suo codice, rimedia con un voto, e facciamo lo stesso (\f{majority}): ogni secondo prende la fase più frequente fra i \phVote~s prima, sé stesso e i \phVote~s dopo (\phVoteAll{} in tutto). Nello stesso volo le fasi scendono da \exRuns{} a \exVoted, e, rifatte con i parametri di Vilpellet (voto di \exHisVote~s per lato), coincidono con quelle del suo codice sul \exAgree\% dei secondi: il nostro codice riproduce il suo. Il voto ha un prezzo: cancella anche fasi brevi vere (sezione~\ref{sec:limiti}).
 
-\textbf{Scelta aperta.} \phVote~s per lato è la misura di Vilpellet. Un voto più corto tiene più search brevi, ma anche più sfarfallii. Senza voto le durate delle fasi non sarebbero utilizzabili.
+\textbf{Scelta: \phVote~s per lato.} Il voto cancella le fasi più corte di circa \phVote~s. È la durata della finestra di un simbolo: sotto, una fase non si distingue da uno sfarfallio. Vilpellet usa \exHisVote~s, senza dire perché. Un voto più corto terrebbe più sfarfallii, uno più lungo cancellerebbe anche fasi vere. Senza voto le durate delle fasi non sarebbero utilizzabili. Quanto cambiano le fasi con 15 e 45~s è nell'appendice~\ref{sec:controlli}.
 
 \subsection{Il file di uscita}
 Salviamo una riga per fase, non una per fix (\f{runs}):
@@ -361,7 +361,7 @@ etichette & \timeLabel\\
 \bottomrule
 \end{tabular}
 \end{center}
-Il numero di giri non si sa prima: \timeRounds{} è un'ipotesi (a novembre ne erano serviti da 9 a 17, con un criterio di arresto un po' diverso). In tutto ci aspettiamo meno di mezz'ora. Non serve rendere il codice più compatto: i cicli sono scritti per esteso e li compila \f{numba}.
+Il numero di giri non si sapeva prima: \timeRounds{} era un'ipotesi (a novembre ne erano serviti da 9 a 17, con un criterio di arresto un po' diverso). Il training vero ne ha richiesti \learnedRounds, e tutto il passo è durato meno di mezz'ora. Non serve rendere il codice più compatto: i cicli sono scritti per esteso e li compila \f{numba}.
 
 \section{Che cosa cambia rispetto a Vilpellet}
 \label{sec:differenze}
@@ -378,7 +378,7 @@ virata & formula non scritta & posizioni lisciate, virata su 1~s, media su 6~s &
 $\Xstr$, dritto & almeno il 90\% della finestra & più del 90\% & come il paper\\
 $\Xcurv$, un lato & stesso segno in almeno il 90\% della finestra & 14 delle 15 virate più forti & come il codice\\
 tabella $a$ & imparata dai dati & nello script di training l'aggiornamento è disattivato & imparata dai dati\\
-voto & non citato & 90~s & \phVoteAll~s, per avere una finestra simmetrica\\
+voto & non citato & 90~s & \phVoteAll~s: \phVote~s per lato, finestra simmetrica\\
 voli del training & non detto: solo che si può allenare sui loro dati & voli del 2019 da pochi decolli alpini & tutti i \cleanStudy\\
 \bottomrule
 \end{tabularx}
@@ -386,20 +386,73 @@ voli del training & non detto: solo che si può allenare sui loro dati & voli de
 
 Per \guillemotleft un lato\guillemotright{} abbiamo provato le due versioni sui \chFlights{} voli della sezione~\ref{sec:soglie}. Con quella del paper bastano pochi secondi incerti per far rispondere no. Cambia fase il \paperChanged\% dei secondi: climb occupa il \paperClimb\% del tempo, search il \paperSearch\%, e in search si sale in media a $\paperSearchRate$~m/s invece di $\chSearchRate$~m/s. È il segno che pezzi di climb finiscono in search.
 
-\textbf{Scelta aperta.} Regola del codice (quella che usiamo ora) o regola del paper. Consigliamo la prima.
+\textbf{Scelta.} Usiamo la regola del codice: guarda solo le virate forti, il cui segno è affidabile, e così i pezzi di climb restano in climb.
 
-\section{Limiti, e che cosa guardare dopo il training}
+\section{Limiti}
 \label{sec:limiti}
 \begin{itemize}
-\item \textbf{Le fasi hanno ancora il loro significato?} \f{train.py} stampa, per ogni fase, la probabilità che ognuna delle tre variabili valga 1. Va confrontata con la tabella di partenza della sezione~\ref{sec:nostro}.
-\item \textbf{I giri larghi.} Chi gira in più di \phCircle~s vira meno della soglia, e per noi va \guillemotleft dritto\guillemotright{} ($\Xstr=1$) anche in termica. Se sale, il simbolo è il 7, cioè $(1,1,1)$. Nei \chFlights{} voli di prova il modello lo mette in climb, come vogliamo. Va ricontrollato sul modello finale.
+\item \textbf{Le fasi hanno ancora il loro significato?} Sì: nel modello finale (sezione~\ref{sec:imparato}) climb sale e gira da un lato, transition va dritto, search è il resto, come nella tabella di partenza.
+\item \textbf{I giri larghi.} Chi gira in più di \phCircle~s vira meno della soglia, e per noi va \guillemotleft dritto\guillemotright{} ($\Xstr=1$) anche in termica. Se sale, il simbolo è il 7, cioè $(1,1,1)$. Il modello finale lo mette in climb, come vogliamo (tabella dei simboli, sezione~\ref{sec:imparato}).
 \item \textbf{Le soglie.} Spostandole cambia fase al massimo il \moveMost\% dei secondi. Ma il numero delle fasi, e quindi la loro durata, dipende molto dal voto (sezione~\ref{sec:soglie}).
 \item \textbf{Le fasi corte.} Il voto cancella quasi tutte le fasi fino a \phVote~s, anche quelle vere, ma non garantisce una durata minima: nel volo della figura~\ref{fig:volo} ne restano \exVotedShort{} sotto i 30~s. Le durate corte non vanno interpretate.
-\item \textbf{Search è la fase meno sicura.} È spesso breve, quindi il voto ne cancella molta, e il tempo che occupa dipende dalle soglie. Prima di usare le durate, di search e delle altre, bisogna ripetere le etichette con un voto più corto e vedere quanto cambiano le conclusioni.
+\item \textbf{Search è la fase meno sicura.} È spesso breve, quindi il voto ne cancella molta, e il tempo che occupa dipende dalle soglie. Le durate, di search e delle altre, dipendono dal voto: quanto, lo dice l'appendice~\ref{sec:controlli}. Le analisi che seguono usano solo il voto di \phVote~s.
 \item \textbf{I confini sono sfumati.} Con finestre di \phWindow~s, l'istante di un cambio di fase è incerto di circa \phHalf~s.
 \end{itemize}
 
 \appendix
+\section{Controlli sul modello finale}
+\label{sec:controlli}
+
+\subsection{Il training converge}
+A ogni giro la verosimiglianza dei simboli non può scendere (sezione~\ref{sec:training}). Sul training finale sale in fretta nei primi giri, poi si ferma: dopo \learnedRounds{} giri nessuna probabilità cambia più di \phTolerance{} (figura~\ref{fig:loglik}).
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.5\textwidth]{loglik.pdf}
+\caption{La log-verosimiglianza per secondo dopo ogni giro del training su tutti i \learnedFlights{} voli da studiare. Più è alta, meglio il modello spiega i simboli.}
+\label{fig:loglik}
+\end{figure}
+
+\subsection{Quanto conta il voto}
+Rifacciamo le etichette di tutti i \cmpFlights{} voli con un voto di \cmpVoteLow{} e di \cmpVoteHigh~s per lato, con lo stesso modello e lo stesso percorso di Viterbi, e le confrontiamo con quelle a \phVote~s (\f{src/phases/compare.py}). Le durate non contano la prima e l'ultima fase di ogni volo, tagliate dai suoi estremi. L'accordo è la quota di secondi con la stessa fase, su tutti i secondi insieme e volo per volo.
+\begin{center}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+voto (s per lato) & \cmpVoteLow & \phVote & \cmpVoteHigh\\
+\midrule
+\cmpVotesRows
+\bottomrule
+\end{tabular}
+\end{center}
+Le ultime tre righe confrontano ogni voto con quello a \phVote~s. Il voto sposta poco il tempo in ogni fase, ma decide quante fasi ci sono, e quindi quanto durano: più è lungo, meno fasi e più lunghe. Le durate vanno quindi lette insieme al voto. Le analisi che seguono usano solo il voto di \phVote~s; questo confronto resta qui, per sapere quanto le fasi dipendono da quella scelta.
+
+\subsection{Il confronto con Vilpellet}
+Le etichette di Vilpellet sono quelle del suo modello, usate a novembre~\cite{nota2026}. Il suo orologio parte da un altro istante del volo: lo riportiamo al nostro volo per volo (\f{src/phases/compare.py}). Confrontiamo solo i secondi che hanno una fase in tutte e due, sui \cmpHisFlights{} voli in comune. Le sue etichette non sono la verità: vengono da un altro modello, con un'altra virata, un altro training e un voto di \exHisVote~s. Il confronto dice quanto le nostre scelte ci allontanano da lui, non chi ha ragione. Sul volo della figura~\ref{fig:volo}, con il nostro modello e il voto a \exHisVote~s, l'accordo è del \cmpExample\%.
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{noi, voto (s per lato)} & \\
+\cmidrule(lr){2-4}
+ & \cmpVoteLow & \phVote & \cmpVoteHigh & Vilpellet\\
+\midrule
+\cmpHisRows
+\bottomrule
+\end{tabular}
+
+\bigskip
+{\textbf{Dove si discorda} (voto di \phVote~s): per ogni fase di Vilpellet, in quale fase la mettiamo noi, in \% dei suoi secondi.}\\[4pt]
+\begin{tabular}{@{}l|rrr@{}}
+\toprule
+Vilpellet \textbackslash{} noi & \sal & \ric & \tra\\
+\midrule
+\cmpConfusion
+\bottomrule
+\end{tabular}
+\end{center}
+Con il voto a \exHisVote~s, lo stesso di Vilpellet, ritroviamo le sue fasi: quasi lo stesso numero all'ora e le stesse durate mediane. Con \phVote~s la differenza viene quindi soprattutto dal voto, non dal modello. Rispetto a lui mettiamo in search un po' più tempo: pezzi brevi ai bordi dei suoi climb e delle sue transition, che il nostro voto più corto non cancella.
+
+
 \section{I due calcoli rapidi}
 
 Questa parte serve a chi vuole controllare il codice. Per capire il metodo basta la sezione 2.

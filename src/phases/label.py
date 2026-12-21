@@ -22,16 +22,17 @@ from src.phases.hmm import best_path
 from src.phases.train import PHASES
 from src.phases.variables import OUT, read_symbols
 
-VOTE = 45
-"""s, the majority vote looks this far on each side"""
+VOTE = 30
+"""s, the majority vote looks this far on each side. It erases the phases shorter than about VOTE, so 30 s:
+the length of the window of a symbol, below which a phase cannot be told from a flicker (Vilpellet's code has 45)."""
 
 
-def majority(path):
-    """Each second takes the most frequent phase from VOTE seconds before to VOTE seconds after it (fewer at the
-    ends of the flight)."""
+def majority(path, vote=VOTE):
+    """Each second takes the most frequent phase from `vote` seconds before to `vote` seconds after it (fewer at
+    the ends of the flight)."""
     n = len(path)
-    first = np.maximum(np.arange(n) - VOTE, 0)
-    last = np.minimum(np.arange(n) + VOTE + 1, n)  # not included
+    first = np.maximum(np.arange(n) - vote, 0)
+    last = np.minimum(np.arange(n) + vote + 1, n)  # not included
     votes = []
     for phase in range(len(PHASES)):
         so_far = np.r_[0, np.cumsum(path == phase)]  # so_far[k]: seconds in this phase among the first k

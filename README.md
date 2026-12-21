@@ -30,6 +30,7 @@ Run them in this order. Each one reads what the previous ones wrote.
 | | 1. three binary variables, every second | `src.phases.variables` |
 | | 2. training of the hidden Markov model | `src.phases.train` |
 | | 3. each flight cut into transition, search, climb | `src.phases.label` |
+| | check: labels with other votes, and against Vilpellet | `src.phases.compare` |
 
 To run one, for example `src.phases.train`, with at most 8 GB of memory:
 

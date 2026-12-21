@@ -9,6 +9,8 @@ the training only climbs to the nearest best model.
 Input: the symbols written by src/phases/variables.py.
 Output: /Volumes/SSD_DATA/xc-motion/phases/model.json with the three tables (phases in the order of PHASES), the
 number of flights and seconds, and the log-likelihood per second at each round (it must never go down).
+While it runs, phases/train_checkpoint.json holds the model of the last round: a run stopped by hand starts again
+from there, and the file is deleted at the end.
 
 Run: ../xc-lab/common/memguard.sh 8 uv run python -m src.phases.train
 """
@@ -34,6 +36,7 @@ STAY = 0.99
 TOLERANCE = 1e-4
 """stop when no probability of the model changes by more than this in a round"""
 MAX_ROUNDS = 100
+CHECKPOINT = OUT / "train_checkpoint.json"
 
 
 def first_model():
@@ -75,17 +78,25 @@ def counts_of_part(job):
     return n_start, n_move, n_emit, flights, seconds, loglik
 
 
-def train(paths, pool):
-    """Baum-Welch rounds from first_model() until the model stops changing."""
-    model = first_model()
-    history = []
-    for round_ in range(1, MAX_ROUNDS + 1):
+def train(paths, pool, checkpoint=None):
+    """Baum-Welch rounds from first_model() until the model stops changing. With a checkpoint file, the model is saved
+    there after each round, so a run stopped by hand (or by unplugging the disk) starts again from the last round done."""
+    model, history = first_model(), []
+    if checkpoint and checkpoint.exists():
+        saved = json.loads(checkpoint.read_text())
+        model, history = tuple(np.array(saved[name]) for name in ["start", "move", "emit"]), saved["history"]
+        print(f"resuming after round {len(history)}", flush=True)
+    for round_ in range(len(history) + 1, MAX_ROUNDS + 1):
         parts = pool.map(counts_of_part, [(path, model) for path in paths], chunksize=1)
         n_start, n_move, n_emit, flights, seconds, loglik = (sum(values) for values in zip(*parts))
         updated = new_model(n_start, n_move, n_emit)
         change = max(np.abs(new - old).max() for new, old in zip(updated, model))
         model = updated
         history.append(loglik / seconds)
+        if checkpoint:
+            saved = {"start": model[0].tolist(), "move": model[1].tolist(), "emit": model[2].tolist(), "history": history}
+            checkpoint.with_suffix(".tmp").write_text(json.dumps(saved))
+            checkpoint.with_suffix(".tmp").replace(checkpoint)  # a stop while writing never leaves half a file
         print(f"round {round_}: log-likelihood per second {history[-1]:.6f}, largest change {change:.6f}", flush=True)
         if change < TOLERANCE:
             return model, history, flights, seconds
@@ -95,10 +106,11 @@ def train(paths, pool):
 def main():
     paths = sorted((OUT / "symbols").glob("part-*.parquet"))
     with Pool(8) as pool:
-        (start, move, emit), history, flights, seconds = train(paths, pool)
+        (start, move, emit), history, flights, seconds = train(paths, pool, CHECKPOINT)
     record = {"phases": PHASES, "start": start.tolist(), "move": move.tolist(), "emit": emit.tolist(),
               "flights": int(flights), "seconds": int(seconds), "loglik_per_second": history}
     (OUT / "model.json").write_text(json.dumps(record, indent=1))
+    CHECKPOINT.unlink()
     print("probability of a yes (straight, rising, one_way): the phases must still look like ANSWERS")
     for phase, shares in zip(PHASES, yes_shares(emit)):
         print(f"  {phase:10s}", shares.round(2))
