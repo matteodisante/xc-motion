@@ -1,5 +1,5 @@
 """Figure: one flight cut into phases. Left, its track seen from above, coloured by the phase after the vote. Right, in
-the seconds SHOWN: altitude, turn, the three yes/no variables, the phase of the Viterbi path and after the vote.
+the seconds SHOWN: altitude, turn, the three yes/no answers, the phase given by the rule before the vote and after it.
 
 Run from the repository folder: ../xc-lab/common/memguard.sh 3 uv run python -m report.fig.phases
 """
@@ -10,16 +10,18 @@ import numpy as np
 import pandas as pd
 
 from report.numbers.phases import example_flight
-from src.phases import compare, label, train, variables
+from src.phases import compare, label, variables
+from src.phases.label import PHASES
+from src.phases.variables import OUT
 
 HERE = Path(__file__).parent
 SHOWN = (1700, 2700)  # s from the start of the flight
 COLORS = ["#1BAF7A", "#EB6834", "#2A78D6"]  # climb, search, transition
 TEXT = {"": dict(altitude="quota (m)", turn="virata\n(rad/s)", straight="dritto", rising="sale", one_way="un lato",
-                 viterbi="Viterbi", voted="dopo il voto", minutes="minuti dall'inizio del volo", east="est (km)",
+                 before="prima del voto", voted="dopo il voto", minutes="minuti dall'inizio del volo", east="est (km)",
                  north="nord (km)", start="inizio"),
         "_en": dict(altitude="altitude (m)", turn="turn rate\n(rad/s)", straight="straight", rising="rising",
-                    one_way="one way", viterbi="Viterbi", voted="after the vote", minutes="minutes from the start of the flight",
+                    one_way="one way", before="before the vote", voted="after the vote", minutes="minutes from the start of the flight",
                     east="east (km)", north="north (km)", start="start")}
 
 
@@ -41,8 +43,8 @@ def main():
     shown = (seconds >= a) & (seconds < b)
 
     # the vote must be the phases written by src/phases/label.py
-    saved = pd.read_parquet(train.OUT / "phases.parquet", filters=[("flight_id", "==", compare.EXAMPLE)])
-    from_file = np.concatenate([[train.PHASES.index(p)] * (e - s + 1) for p, s, e in zip(saved["phase"], saved["t_start"], saved["t_end"])])
+    saved = pd.read_parquet(OUT / "phases.parquet", filters=[("flight_id", "==", compare.EXAMPLE)])
+    from_file = np.concatenate([[PHASES.index(p)] * (e - s + 1) for p, s, e in zip(saved["phase"], saved["t_start"], saved["t_end"])])
     assert saved["t_start"].iloc[0] == f["seconds"][0] and np.array_equal(from_file, f["voted"]), "vote differs from phases.parquet"
 
     for lang, text in TEXT.items():
@@ -55,7 +57,7 @@ def main():
             part = slice(a + i, a + j + 2)  # the second after the run too, so that the runs touch
             ax.plot((x[part] - x[a]) / 1000, (y[part] - y[a]) / 1000, color=COLORS[p], lw=1)
         for p in range(3):
-            ax.plot([], [], color=COLORS[p], lw=2.5, label=train.PHASES[p])
+            ax.plot([], [], color=COLORS[p], lw=2.5, label=PHASES[p])
         ax.legend(fontsize=7, ncol=3, loc="lower center", bbox_to_anchor=(0.5, 1.0), frameon=False, columnspacing=1, handlelength=1.2)
         ax.plot(0, 0, "o", color="#333333", ms=4)
         ax.annotate(text["start"], (0, 0), xytext=(6, -2), textcoords="offset points", fontsize=8)
@@ -75,7 +77,7 @@ def main():
         rows[1].set_ylabel(text["turn"], fontsize=8)
         for ax, shift, name in zip(rows[2:5], (4, 2, 1), (text["straight"], text["rising"], text["one_way"])):
             strip(ax, seconds[shown], f["symbols"][shown] // shift % 2, [None, "#555555"], name)
-        strip(rows[5], seconds[shown], f["path"][shown], COLORS, text["viterbi"])
+        strip(rows[5], seconds[shown], f["path"][shown], COLORS, text["before"])
         strip(rows[6], seconds[shown], f["voted"][shown], COLORS, text["voted"])
         for ax in rows[:6]:
             ax.tick_params(labelbottom=False, labelsize=7)
