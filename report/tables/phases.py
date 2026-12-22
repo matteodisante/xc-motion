@@ -1,6 +1,6 @@
 """Tables of the section on the phases: the fixed rule, the phases of the study flights, what moving each threshold does,
-and for the appendix on the hidden Markov model where its training starts and ends, and its phases against those of the
-rule. Each is written in Italian and in English (_en) as a tabular for \\input.
+the phases of the rule against those of two hidden Markov models (trained on our flights, and Vilpellet's own), and for the
+appendix where the training of the first one starts and ends, and the symbols of each of its phases. Each is written in Italian and in English (_en) as a tabular for \\input.
 
 Run from the repository folder: uv run python -m report.tables.phases
 """
@@ -9,24 +9,39 @@ from pathlib import Path
 
 import numpy as np
 
+from report.numbers.clean import count
 from report.numbers.phases import CHECKS, durations
 from src.phases import label, variables
+from src.phases.compare import HIS_VOTE
 from src.phases.hmm import check as hmm
 from src.phases.label import PHASES
 from src.phases.variables import OUT
 
 HERE = Path(__file__).parent
-RULE = {"": ["dritto", "sale", "un lato", "fase", r"\% della fase"],
-        "_en": ["straight", "rising", "one way", "phase", r"\% of the phase"]}
-YES = {"": ("no", "sì"), "_en": ("no", "yes")}
+RULE = {"": ["dritto", "sale", "un lato", "fase", "che cosa fa il pilota", r"\% della fase"],
+        "_en": ["straight", "rising", "one way", "phase", "what the pilot does", r"\% of the phase"]}
+WIDE = f"{2 * np.pi / variables.TURN_MAX:.0f}"  # s, a slower circle has only weak turns
+SITUATION = {"": {3: "sale in termica girando in tondo", 7: f"sale in termica con giri larghi (oltre {WIDE}~s)",
+                  4: "plana dritto e scende", 6: "va dritto e sale, per esempio lungo un costone", 5: "scende con una curva larga",
+                  2: "gira di qua e di là, e sale", 0: "gira di qua e di là, e scende", 1: "gira in tondo, ma senza salire"},
+             "_en": {3: "climbs in a thermal by circling", 7: f"climbs in a thermal with wide circles (over {WIDE}~s)",
+                     4: "glides straight and descends", 6: "flies straight and rises, e.g.\\ along a ridge",
+                     5: "descends along a wide bend", 2: "turns this way and that, and rises",
+                     0: "turns this way and that, and descends", 1: "circles, but without rising"}}
+"""the flight situation behind each symbol, 4 * straight + 2 * rising + one way"""
 RESULTS = {"": ["fase", "fasi all'ora", r"\% del tempo", "durata mediana (s)", r"10--90\% (s)"],
            "_en": ["phase", "phases per hour", r"\% of time", "median duration (s)", r"10--90\% (s)"]}
 ALL = {"": "tutte", "_en": "all"}
 SENSITIVITY = {"": ["soglia (in uso)", "valori provati", r"\% di secondi che cambiano", "fasi all'ora", r"\% in climb", r"\% in search"],
                "_en": ["threshold (in use)", "values tried", r"\% of seconds changed", "phases per hour", r"\% in climb", r"\% in search"]}
+EMIT = {"": ["dritto", "sale", "un lato", "fase della regola"], "_en": ["straight", "rising", "one way", "phase of the rule"]}
+LEARNED = {"": r"\% dei secondi della fase, nell'HMM", "_en": r"\% of the seconds of the phase, in the HMM"}
 START = {"": ["fase", "dritto", "sale", "un lato"], "_en": ["phase", "straight", "rising", "one way"]}
-HMM = {"": ["fase", "fasi all'ora", r"\% del tempo", "durata mediana (s)", "regola"],
-       "_en": ["phase", "phases per hour", r"\% of time", "median duration (s)", "rule"]}
+COMPARE = {"": ["metodo", "fasi all'ora", r"\% del tempo", "durata mediana (s)", r"\% stessa fase"],
+           "_en": ["method", "phases per hour", r"\% of time", "median duration (s)", r"\% same phase"]}
+METHODS = {"": ["regola", "HMM riallenato", "HMM di Vilpellet"], "_en": ["rule", "retrained HMM", "Vilpellet's HMM"]}
+BLOCKS = {"": [r"tutti i voli puliti, voto di {}~s per lato", r"{} voli in comune, voto di {}~s per lato"],
+          "_en": [r"all the clean flights, vote of {}~s per side", r"{} common flights, vote of {}~s per side"]}
 IN_USE = {"": "in uso", "_en": "in use"}
 # name of each moved threshold with its value in use ({}), and how its tried values are written
 THRESHOLDS = {
@@ -54,7 +69,8 @@ def write(name, lang, header, rows, above=(), columns=None):
 def main():
     model = json.loads((OUT / "hmm/model.json").read_text())
     of_hmm = json.loads((OUT / "hmm/compare.json").read_text())["labelling"]
-    every = json.loads((OUT / "compare.json").read_text())["all_flights"]
+    compared = json.loads((OUT / "compare.json").read_text())
+    every = compared["all_flights"]
     cmp = every["labelling"][f"vote_{label.VOTE}"]
     runs = durations()
     inside = runs[runs["inside"]]
@@ -66,9 +82,9 @@ def main():
         rows = []
         for i in (0, 2, 1):  # climb, transition, search: the order of the rule
             for s in sorted(np.flatnonzero(of_rule == i), key=lambda s: -seconds[s]):
-                answers = [YES[lang][int(a)] for a in (s // 4, s // 2 % 2, s % 2)]
-                rows.append(answers + [PHASES[i], f"{100 * seconds[s] / seconds[of_rule == i].sum():.0f}"])
-        write("rule", lang, RULE[lang], rows, columns="ccclr")
+                answers = [str(int(a)) for a in (s // 4, s // 2 % 2, s % 2)]
+                rows.append(answers + [PHASES[i], SITUATION[lang][s], f"{100 * seconds[s] / seconds[of_rule == i].sum():.0f}"])
+        write("rule", lang, RULE[lang], rows, columns="cccllr")
 
     for lang in RESULTS:
         rows = []
@@ -99,17 +115,32 @@ def main():
                 for i, phase in enumerate(PHASES)]
         write("hmm_start", lang, START[lang], rows)
 
-    for lang in HMM:
-        phase_word, *quantities, rule_word = HMM[lang]
-        above = [" & ".join([""] + [rf"\multicolumn{{2}}{{c}}{{{q}}}" for q in quantities]) + r" \\",
-                 r"\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}"]
+    emit = np.array(model["emit"])  # probability of each symbol (column) in each phase (row)
+    for lang in EMIT:
         rows = []
-        for phase in PHASES:
-            pairs = [(one["phases_per_hour"][phase], 100 * one["share"][phase], one["median_duration_s"][phase]) for one in (cmp, of_hmm)]
-            rows.append([phase] + [f"{value:.{d}f}" for values, d in zip(zip(*pairs), (2, 2, 0)) for value in values])
-        write("hmm", lang, [phase_word] + [rule_word, "HMM"] * 3, rows, above)
+        for i in (0, 2, 1):  # the same order as the table of the rule
+            for s in sorted(np.flatnonzero(of_rule == i), key=lambda s: -seconds[s]):
+                cells = [rf"\textbf{{{100 * emit[j, s]:.2f}}}" if j == i else f"{100 * emit[j, s]:.2f}" for j in (0, 2, 1)]
+                rows.append([str(s // 4), str(s // 2 % 2), str(s % 2), PHASES[i], *cells])
+        above = [rf" & & & & \multicolumn{{3}}{{c}}{{{LEARNED[lang]}}} \\", r"\cmidrule(l){5-7}"]
+        write("hmm_emit", lang, EMIT[lang] + [PHASES[j] for j in (0, 2, 1)], rows, above, "ccclrrr")
+
+    his = compared["vilpellet"]
+    blocks = [(cmp, of_hmm, json.loads((OUT / "hmm/compare.json").read_text())["same_after_vote"]),
+              (his["labelling"][f"vote_{HIS_VOTE}"], his["labelling"]["vilpellet"], his["agreement"][str(HIS_VOTE)]["same"])]
+    for lang in COMPARE:
+        method, per_hour, time, duration, same_word = COMPARE[lang]
+        above = [rf" & & \multicolumn{{3}}{{c}}{{{time}}} & \multicolumn{{3}}{{c}}{{{duration}}} & \\", r"\cmidrule(lr){3-5}\cmidrule(lr){6-8}"]
+        titles = [BLOCKS[lang][0].format(label.VOTE), BLOCKS[lang][1].format(count(his["common_flights"]), HIS_VOTE)]
+        rows = []
+        for k, (ours, other, same) in enumerate(blocks):
+            rows.append([rf"\multicolumn{{9}}{{l}}{{\emph{{{titles[k]}}}}}"])
+            for name, one, agree in ((METHODS[lang][0], ours, ""), (METHODS[lang][k + 1], other, f"{100 * same:.1f}")):
+                rows.append([name, f"{one['phases_per_hour']['all']:.1f}", *(f"{100 * one['share'][p]:.0f}" for p in PHASES),
+                             *(f"{one['median_duration_s'][p]:.0f}" for p in PHASES), agree])
+        write("compare", lang, [method, per_hour, *PHASES, *PHASES, same_word], rows, above)
     for lang in ("", "_en"):
-        for name in ("rule", "results", "sensitivity", "hmm_start", "hmm"):
+        for name in ("rule", "results", "sensitivity", "hmm_start", "hmm_emit", "compare"):
             print((HERE / f"phases_{name}{lang}.tex").read_text())
 
 

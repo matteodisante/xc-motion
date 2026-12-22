@@ -30,7 +30,7 @@
 The flights are the paraglider flights of the Coupe Fédérale de Distance (FFVL): \cleanRaw{} IGC tracks.
 Each flight also has an entry in the FFVL catalogue, which records, among other things, the wing, the type of route (for example a triangle or free distance) and the names of the take-off and landing sites.
 The département of the take-off is needed here, to select the flights in mainland France (rule~\ref{r:francia}). The type of route is not used to select the flights (section~\ref{sec:open}).\\
-The \cleanStudy{} flights that pass the cleaning are studied (section~\ref{sec:pulizia}); among these, the effect of terrain and of the group is measured on the open flights, those that land far from the take-off (section~\ref{sec:open}).\\
+The \cleanStudy{} flights that pass the cleaning are called here \textbf{clean flights} (section~\ref{sec:pulizia}). The phases of flight are obtained on all of them (section~\ref{sec:fasi}); the effect of terrain and of the group is measured instead only on the open clean flights, those that land far from the take-off (section~\ref{sec:open}).\\
 Almost all the others are still kept (table~\ref{tab:pulizia}, last row), because they tell whether a pilot flew alone (alone = with nobody within 10~km).
 
 \section{Cleaning}
@@ -42,9 +42,9 @@ The cleaning has four parts, run in this order:
 \item \textbf{selection from the catalogue}, by take-off (mainland France);
 \item \textbf{conversion to metres} of the positions (from latitude and longitude to Lambert-93 coordinates (x,y));
 \item \textbf{cleaning of the fixes}: the problematic ones are removed (invalid, repeated or going back in time, GPS jumps, and stretches on the ground);
-\item \textbf{selection of the flights to study:} only those sampled at 1~Hz with a maximum time gap of \cleanMaxGap~s are kept.
+\item \textbf{selection by sampling:} only those sampled at 1~Hz with a maximum time gap of \cleanMaxGap~s are kept.
 \end{itemize}
-The flights that pass the cleaning are the ones to study (table~\ref{tab:pulizia}).
+The flights that pass all four parts are the clean flights (table~\ref{tab:pulizia}).
 Unless stated otherwise, the percentages in this section are over these \cleanStudy{} flights.
 
 \paragraph{Selection from the catalogue.}
@@ -76,9 +76,9 @@ These four steps act on the fixes. At the end of them, a flight is dropped in tw
 \end{enumerate}
 
 \phantomsection
-\paragraph{Selection of the flights to study.}
+\paragraph{Selection by sampling.}
 \label{par:cadenza}
-The last two rules select the flights to study. A flight that does not meet them does not pass the cleaning, but stays in the data as a possible neighbour.
+The last two rules concern the sampling. A flight that does not meet them does not pass the cleaning, but stays in the data as a possible neighbour.
 \begin{enumerate}
 \setcounter{enumi}{6}
 \item\label{r:hz} \textbf{Flights at 1~Hz.} In an IGC track the times are whole seconds, so a logger at 1~Hz should give one fix every second. In practice it skips one now and then.
@@ -111,7 +111,7 @@ at 1~Hz and with no gap longer than \cleanMaxGap~s (rules~\ref{r:hz}--\ref{r:buc
 possible neighbours: every flight not dropped, abroad too & \cleanNeighbours & \cleanNeighboursDuration \\
 \bottomrule
 \end{tabular}
-\caption{How many flights are left after each part of the cleaning, and their duration. From the first to the fourth row the flights shrink step by step: each row starts from the flights of the row above and keeps only those that meet the rules in brackets. In bold, the flights to study. The last row is a separate set: the flights each of these is compared with, to decide whether the pilot flew alone. They are the \cleanKept{} of the third row plus \cleanAbroad{} that took off elsewhere, cleaned in the same way.}
+\caption{How many flights are left after each part of the cleaning, and their duration. From the first to the fourth row the flights shrink step by step: each row starts from the flights of the row above and keeps only those that meet the rules in brackets. In bold, the clean flights. The last row is a separate set: the flights each of these is compared with, to decide whether the pilot flew alone. They are the \cleanKept{} of the third row plus \cleanAbroad{} that took off elsewhere, treated in the same way.}
 \label{tab:pulizia}
 \end{table}
 
@@ -218,7 +218,7 @@ A paraglider flight alternates between three phases (figure~\ref{fig:schema}, to
 \end{itemize}
 Two sections need the phases: section~\ref{sec:moto} measures, for each terrain, how much time the pilot spends in each phase and how long each phase lasts; section~\ref{sec:soli} makes the same comparison between pilots flying alone and in a group.\\
 Nobody labelled the phases by hand: they are obtained from the track, second by second, with three questions, a fixed rule and a vote (figure~\ref{fig:schema}, bottom).
-Here each choice is given with its reason; formulas and full comparisons are in the method note\footnote{\texttt{methods\_pdfs/phase\_labelling/phase\_labelling.pdf}, in the same repository as the code.}.
+Thresholds and phases are obtained from all the clean flights, open or not: the three phases are recognised in the same way in every flight, and discarding some would reduce the sample with no advantage. The open flights are selected afterwards, when terrains and groups are compared.
 
 \begin{figure}[ht]
 \centering
@@ -249,36 +249,46 @@ Here each choice is given with its reason; formulas and full comparisons are in 
 \label{fig:schema}
 \end{figure}
 
-\paragraph{The three questions.}
-At every second $t$ three yes-or-no questions are asked about the \phasesWindow~s of track around $t$, those of Vilpellet, Darmon and Benzaquen~\cite{vilpellet2026}: is the pilot flying straight? rising? always turning to the same side?\footnote{A position is needed at every second: the missing seconds are placed on the straight line between the two neighbouring fixes (appendix~\ref{app:fasi}). This is done only for the phases; the cleaned data stay as they are (rule~\ref{r:buchi}).}
-``Rising'' means that the pilot is higher at the end of the window than at its start. The other two questions need the turn rate and three thresholds.
+\paragraph{From the track to eight symbols.}
+At every second $t$ three questions are asked, those of Vilpellet, Darmon and Benzaquen~\cite{vilpellet2026}: is the pilot flying straight? rising? turning one way only? Each answer is 1 (yes) or 0 (no), so every second receives one of $2^3 = 8$ symbols, written in the order (straight, rising, one way).
+To answer with a calculation, a time window, the turn rate and a threshold are needed\footnote{A position is needed at every second: the missing seconds are placed on the straight line between the two neighbouring fixes (appendix~\ref{app:fasi}). This is done only for the phases; the cleaned data stay as they are (rule~\ref{r:buchi}).}:
+\begin{itemize}
+\item \textbf{Window} $W_t = [t-\phasesHalf,\, t+\phasesHalf)$: the \phasesWindow~seconds around $t$. It is needed because a single instant does not show whether the pilot is flying straight, rising or circling: to answer the questions at second $t$, the piece of track inside $W_t$ is therefore looked at. The window is about as long as a full circle, which takes a median of \phasesFoundCircle~s (appendix~\ref{app:fasi}): a shorter one would confuse circling with a single bend, a longer one would more often mix two phases.
+\item \textbf{Turn rate} $\theta(t)$: how much the pilot's direction changes in one second, in rad/s. The direction over the \phasesTurnStep~s after $t$ is compared with that over the \phasesTurnStep~s before. If $\varphi(t_1, t_2)$ is the direction of the horizontal displacement between the instants $t_1$ and $t_2$, and $\Delta = \phasesTurnStep$~s,
+  \[
+  \theta(t) = \frac{\varphi(t,\, t+\Delta) - \varphi(t-\Delta,\, t)}{\Delta}.
+  \]
+  It is positive when the pilot turns left, negative when the pilot turns right. With a shorter $\Delta$ the GPS error would look like a turn, with a longer one tight circles would be lost.
+\item \textbf{Threshold} $\theta^* = \phasesTurnMax$~rad/s, that is one circle in \phasesCircle~s: a turn is weak if $|\theta| < \theta^*$. The value is measured on all the clean flights (appendix~\ref{app:fasi}).
+\end{itemize}
+The three questions thus become three conditions:
 \begin{enumerate}
-\item\label{s:finestra} \textbf{A \phasesWindow~s window.} To say that the pilot turns to one side, the window must contain a full circle. In the flights to study a circle takes a median of \phasesFoundCircle~s, and \phasesWindow~s contain a whole one in \phasesCircleInWindow\% of cases. Vilpellet's \phasesWindow~s are kept: a longer window would more often mix two phases.
-\item\label{s:virata} \textbf{Weak turn below $\theta^* = \phasesTurnMax$~rad/s.} The turn rate says how much the pilot's heading changes in one second, comparing the heading over the \phasesTurnStep~s before with the heading over the \phasesTurnStep~s after: over a single second the GPS error would look like a turn, over a long step tight circles would be lost. $\theta^*$ is about \phasesTurnMaxDeg° per second, one circle in \phasesCircle~s.
-  The threshold is measured on the flights to study with Vilpellet's rule, and it comes out the same as his (appendix~\ref{app:fasi}). It is an imprecise measurement, but moving it changes the phase of only a few seconds.
-\item\label{s:dritto} \textbf{Straight: weak turn in at least \phasesShare\% of the window}, that is in \phasesStraightMin{} seconds out of \phasesWindow. This is Vilpellet's convention: the data do not point to a better value. It is also the threshold that has the largest effect on the time in search (appendix~\ref{app:fasi}).
-\item\label{s:lato} \textbf{One way: at least \phasesStrongestMin{} of the \phasesStrongest{} strongest turns in the window have the same sign.} This is the rule in Vilpellet's code~\cite{codice2025}; his paper asks instead for the same sign in \phasesStraightMin{} of the \phasesWindow{} seconds. The sign of a weak turn is mostly GPS noise: with the paper's rule a few such seconds are enough to answer no in the middle of a thermal, and pieces of climb end up in search (appendix~\ref{app:fasi}).
+\item\label{s:dritto} \textbf{Straight}: $\#\{s \in W_t : |\theta(s)| < \theta^*\} \ge \phasesStraightMin$, where $\#$ counts the seconds. This is equivalent to asking for a weak turn for at least \phasesStraightMin~s out of \phasesWindow.
+\item \textbf{Rising}: $z(t+\phasesHalf) > z(t-\phasesHalf)$, where $z$ is the GPS altitude.
+\item\label{s:lato} \textbf{One way}: of the \phasesStrongest{} strongest turns of $W_t$ (those with the largest $|\theta|$), at least \phasesStrongestMin{} have the same sign. The others are not looked at, because the sign of a weak turn is mostly GPS noise.
 \end{enumerate}
+The length of the window and the minimum numbers, \phasesStraightMin{} out of \phasesWindow{} and \phasesStrongestMin{} out of \phasesStrongest, are Vilpellet's. How much the thresholds weigh on the phases is in appendix~\ref{app:fasi}.
 
 \paragraph{The rule.}
-The three answers give the phase of that second:
+Each symbol (straight, rising, one way) must now be tied to a phase. The most natural choice follows from the meaning of the phases and of the three questions:
 \begin{itemize}
-\item \textbf{climb}: rising and turning one way;
-\item \textbf{transition}: flying straight, and not climb;
-\item \textbf{search}: everything else.
+\item \textbf{climb}: in a thermal the pilot gains height by circling, so the pilot is rising and turning one way: $(0,1,1)$ and $(1,1,1)$;
+\item \textbf{transition}: towards the next thermal the pilot glides straight, so the pilot is flying straight, and is not already in climb: $(1,0,0)$, $(1,1,0)$ and $(1,0,1)$;
+\item \textbf{search}: a pilot looking for a thermal is not flying straight and is not yet circling upwards, so these are the symbols that are left: $(0,1,0)$, $(0,0,0)$ and $(0,0,1)$.
 \end{itemize}
-Table~\ref{tab:regola} gives the weight of each combination of answers.
-A pilot rising in a straight line, for instance along a ridge, is in transition: this is $\phasesSixInTransition\%$ of transition, and it is taken into account in the section on ridges.
-A pilot turning one way without rising is in search, $\phasesOneInSearch\%$ of search: search is not only looking for a thermal.
-A wide circle can also answer yes to ``straight'', because almost all of its turns are weak: if it is rising, it stays in climb.\\
+Several symbols therefore lead to the same phase, but each is a clearly distinct flight situation: table~\ref{tab:regola} says which one, and how much it weighs.\\
 The rule is the same for all terrains, for pilots flying alone and for pilots flying in a group.
-Vilpellet assigns the phases with a more complex model, a \emph{hidden Markov model}. On the same flights it gives the same phases as the rule in $\phasesHmmSame\%$ of the seconds (appendix~\ref{app:hmm}), so the rule, which is simpler, is used.
+
+\paragraph{How the rule was reached.}
+The starting point is Vilpellet's method, which assigns the phases with a \emph{hidden Markov model} (HMM): a model that learns from the flights how likely each phase is to give each symbol. One of the same kind was trained on all the clean flights, starting from the meaning of the three phases. In the learned model each symbol comes almost only from one phase, the one of the rule (table~\ref{tab:emissioni}, appendix~\ref{app:hmm}). Each symbol can therefore be tied directly to a phase, without the model.\\
+The rule is simpler and gives almost the same phases: it matches the retrained HMM in $\phasesHmmSame\%$ of the seconds and, with the same vote, Vilpellet's original one in $\phasesHisAgreeHigh\%$. The comparisons are further on, in ``How far to trust them''.
 
 \begin{table}[ht]
 \centering
 \small
+\setlength{\tabcolsep}{4pt}
 \input{tables/phases_rule_en.tex}
-\caption{The phase for each combination of answers, and the share of that phase's seconds, before the vote, that have that combination. In the last column each phase sums to 100.}
+\caption{The phase of each symbol (1 = yes, 0 = no), the flight situation it describes, and the share of that phase's seconds, before the vote, that have that symbol: in the last column each phase sums to 100. In a circle of over \phasesCircle~s almost all the turns are weak, so the answer to ``straight'' is 1 even though the pilot is circling.}
 \label{tab:regola}
 \end{table}
 
@@ -290,35 +300,41 @@ Vilpellet assigns the phases with a more complex model, a \emph{hidden Markov mo
 \end{figure}
 
 \paragraph{The vote.}
-\begin{enumerate}
-\setcounter{enumi}{4}
-\item \textbf{A vote of \phasesVote~s per side.}\label{s:voto} Each second takes the most frequent phase among the \phasesVote~s before and the \phasesVote~s after it. It is needed because near a change of phase the window holds a bit of each phase: leaving a thermal, for a few seconds the pilot is no longer turning one way and is not yet flying straight, and the rule answers search. In the flight of figure~\ref{fig:fasi} the rule gives \phasesExRuns{} phases in \phasesExMinutes{} minutes, \phasesExShort{} of them shorter than \phasesWindow~s; the vote, taken from Vilpellet's code, removes most of those short ones and \phasesExVoted{} remain.\\
-  The choice is \phasesVote~s, the length of the window: a phase shorter than the window it is measured with cannot be told apart from flicker. Vilpellet uses about \phasesHisVote~s per side, without saying why.
-\end{enumerate}
+Each second takes the most frequent phase among the \phasesVote~s before and the \phasesVote~s after it. It is needed because near a change of phase the window holds a bit of each phase: leaving a thermal, for a few seconds the pilot is no longer turning one way and is not yet flying straight, and the rule answers search. In the flight of figure~\ref{fig:fasi} the rule gives \phasesExRuns{} phases in \phasesExMinutes{} minutes, \phasesExShort{} of them shorter than \phasesWindow~s; the vote removes most of those short ones and \phasesExVoted{} remain.\\
+The vote therefore looks at \phasesVoteAll~s in all, and a phase usually wins only if it takes up more than half of them, that is if it lasts more than about \phasesVote~s. In this way almost all the phases shorter than \phasesVote~s disappear. This is intended: the symbol of each second is computed over the \phasesWindow~s of the window $W_t$, so a shorter phase cannot be recognised reliably. The vote comes from Vilpellet's code~\cite{codice2025}, which uses about \phasesHisVote~s per side; his paper does not mention it.
 
 \paragraph{Results.}
-Over the \phasesFlights{} flights to study (one is too short for a window), the pilot spends $\phasesClimbShare\%$ of the time in climb, $\phasesSearchShare\%$ in search and $\phasesTransitionShare\%$ in transition, and changes phase about \phasesPerHour{} times per hour (table~\ref{tab:fasi}).
-Durations leave out the first and last phase of each flight, which are cut by the start and end of the track\footnote{The first and last \phasesFirst~s of each flight have no phase: \phasesHalf~s of half a window and \phasesTurnStep~s for the turn rate.}. They are widely spread (last column).
+Table~\ref{tab:fasi} sums up the phases of the clean flights\footnote{They are \phasesFlights: one is too short for a window. The first and last \phasesFirst~s of each flight have no phase: \phasesHalf~s of half a window and \phasesTurnStep~s for the turn rate.}. As expected for distance flights, the pilot spends most of the time in transition. The durations of each phase are widely spread around the median.
 
 \begin{table}[ht]
 \centering
 \small
 \input{tables/phases_results_en.tex}
-\caption{The phases of all the flights to study, with the \phasesVote~s vote; 10--90\% are the 10th and 90th percentiles.}
+\caption{The phases of all the clean flights, with the \phasesVote~s vote; 10--90\% are the 10th and 90th percentiles. Durations leave out the first and last phase of each flight, which are cut by the start and end of the track.}
 \label{tab:fasi}
 \end{table}
 
 \paragraph{How far to trust them.}
 Without hand-labelled phases the errors cannot be counted. What can be done is to see how much the result depends on the choices made, and to compare it with Vilpellet.
 \begin{itemize}
-\item \textbf{The time in each phase depends on the thresholds.} Moving one at a time, on \phasesChecksFlights{} flights, changes the phase of at most $\phasesMovedMost\%$ of the seconds, but the time in climb ranges from \phasesClimbLow{} to $\phasesClimbHigh\%$ and the time in search from \phasesSearchLow{} to $\phasesSearchHigh\%$ (appendix~\ref{app:fasi}). Between one terrain and another, with fixed thresholds, the time in climb goes from \phasesTerrainClimbLow{} to $\phasesTerrainClimbHigh\%$: a difference of the same order, so terrains can only be compared with the same thresholds.
-\item \textbf{The duration of the phases is set by the vote.} With a vote of \phasesVoteLow{} or \phasesVoteHigh~s instead of \phasesVote, the phase stays the same in about $\phasesVoteAgree\%$ of the seconds, and the time in each phase changes by at most \phasesVoteShareMove{} points. The number of phases changes instead: \phasesPerHourLow, \phasesPerHour{} and \phasesPerHourHigh{} per hour with \phasesVoteLow, \phasesVote{} and \phasesVoteHigh~s, and the median duration of climb is \phasesClimbMedianLow, \phasesClimbMedian{} and \phasesClimbMedianHigh~s.
+\item \textbf{The time in each phase depends on the thresholds.} On \phasesChecksFlights{} flights one value at a time was changed: the threshold $\theta^*$, the length of the window, the step $\Delta$ of the turn rate, the \phasesStraightMin{} seconds out of \phasesWindow{} of ``straight'', the \phasesStrongestMin{} out of \phasesStrongest{} of ``one way'', how many of the strongest turns are looked at, and the vote. This changes the phase of at most $\phasesMovedMost\%$ of the seconds, but the time in climb ranges from \phasesClimbLow{} to $\phasesClimbHigh\%$ and the time in search from \phasesSearchLow{} to $\phasesSearchHigh\%$ (table~\ref{tab:sensibilita}). Between one terrain and another, with fixed thresholds, the time in climb goes from \phasesTerrainClimbLow{} to $\phasesTerrainClimbHigh\%$: a difference of the same order, so terrains can only be compared with the same thresholds.
+\item \textbf{The duration of the phases is set by the vote.} With a vote of \phasesVoteLow{} or \phasesVoteHigh~s instead of \phasesVote, the phase stays the same in about $\phasesVoteAgree\%$ of the seconds, and the time in each phase changes by at most \phasesVoteShareMove{} points. The number of phases changes instead: \phasesPerHourLow, \phasesPerHour{} and \phasesPerHourHigh{} per hour with \phasesVoteLow, \phasesVote{} and \phasesVoteHigh~s, and the median duration of climb is \phasesClimbMedianLow, \phasesClimbMedian{} and \phasesClimbMedianHigh~s. This is expected: a longer vote removes more short phases, so fewer are left per hour and their median duration grows.
   Durations and phases per hour therefore serve to compare terrains, or flying alone and in a group, always with the same vote; their absolute value depends on the vote.
-\item \textbf{Phases shorter than the window should not be interpreted.} The vote removes many of them, real ones too, but not all: $\phasesShortPhases\%$ of the final phases and $\phasesShortSearch\%$ of the search ones last less than \phasesWindow~s.
+\item \textbf{Phases shorter than the window should not be interpreted.} Some are left after the vote: $\phasesShortPhases\%$ of all the phases last less than \phasesWindow~s, and $\phasesShortSearch\%$ of the search ones. They are less reliable than the others, because the symbol is computed over \phasesWindow~s and so also includes seconds of the neighbouring phases. The vote may also have removed other short phases that were real. For this reason no conclusions are drawn from the phases shorter than \phasesWindow~s.
 \item \textbf{The instant of a change of phase is uncertain} by about half a window, \phasesHalf~s.
-\item \textbf{Vilpellet's method is reproduced.} With a vote of \phasesHisVote~s per side, like his, his phases are found in $\phasesHisAgreeHigh\%$ of the seconds of the \phasesHisFlights{} common flights, with almost the same number of phases per hour (\phasesOurPerHourHigh{} against \phasesHisPerHour) and the same median duration of climb (\phasesOurClimbMedianHigh{} against \phasesHisClimbMedian~s). With the \phasesVote~s vote the agreement is $\phasesHisAgree\%$.
-  This does not say that the phases are right: the two methods ask almost the same questions and would be wrong in the same way.
+\item \textbf{A more complex model, retrained, gives the same phases.} The HMM trained on all the clean flights uses the same questions, the same thresholds, the same window and the same vote as the rule: only the way from symbols to phases changes, which is fixed by hand in the rule and learned from the flights in the HMM (appendix~\ref{app:hmm}). The phase is the same in $\phasesHmmSame\%$ of the seconds, and the number, the time and the durations of the phases match too (table~\ref{tab:hmm}, top).
+\item \textbf{Vilpellet's original model gives almost the same phases.} Here his HMM is taken as it is, rewritten from his code: it is not retrained, and the parameters are the ones he estimated on flights from four Alpine sites. The turn rate is also computed in his way (appendix~\ref{app:fasi}). It was applied to these flights, and the comparison is on the \phasesHisFlights{} that have phases from both. With the same vote, \phasesHisVote~s per side like his, the phase is the same in $\phasesHisAgreeHigh\%$ of the seconds (table~\ref{tab:hmm}, bottom); with the \phasesVote~s vote used in this report, in $\phasesHisAgree\%$.
+\item \textbf{The agreement does not say that the phases are right.} The three methods ask almost the same questions, and would be wrong in the same way.
 \end{itemize}
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\input{tables/phases_compare_en.tex}
+\caption{The phases of the rule compared with those of the two HMMs. The last column gives the share of the seconds in which the HMM gives the same phase as the rule in the row above.}
+\label{tab:hmm}
+\end{table}
 
 The code is in \texttt{src/phases/}, with the tests in \texttt{tests/phases/test\_phases.py}.
 
@@ -486,9 +502,10 @@ The UTC time of a fix is the date plus \texttt{start\_utc\_s} plus \texttt{t}.
 They are $\phasesMissing\%$ of all seconds, and $\phasesMissingNone\%$ of the flights have none. They are placed on the straight line between the two neighbouring fixes. A spline would follow the arc of a circle better, while a straight line cuts it. To see how much this matters, many more seconds than are really missing were removed from flights without gaps, and filled in both ways: compared with the phases of the whole flight, \phasesHoleLine{} seconds in 100 change phase with the line and \phasesHoleSpline{} with the spline. The line, which is simpler, stays.
 
 \paragraph{Where the thresholds come from.}
-The distribution of $|\theta|$ has many small values, the wobbles of straight flight, and a tail of large ones, the circles in thermals. As in Vilpellet, $\theta^*$ is the point between the two where the curve changes concavity (the inflection point). It is found on the smoothed histogram, and depending on how much it is smoothed it lies between \phasesFoundTurnLow{} and \phasesFoundTurnHigh~rad/s (choice~\ref{s:virata}).\\
-Counting in each window how many of the \phasesStrongest{} strongest turns go to the same side, nearly every window has \phasesStrongest{} (in a thermal) or far fewer: the threshold of \phasesStrongestMin{} falls where windows are rare (choice~\ref{s:lato}).\\
-For the \phasesShare\% threshold of ``straight'' there is no such point: in $\phasesShareAll\%$ of the windows all \phasesWindow{} turns are weak, and in the others their number is spread almost uniformly. Vilpellet's convention stays (choice~\ref{s:dritto}).
+The duration of a circle is measured as follows: from every second of every clean flight, the time is counted until the pilot's direction has changed by 360°. If it takes more than \phasesLongestCircle~s it is not a circle in a thermal and is not counted. The median is \phasesFoundCircle~s.\\
+The distribution of $|\theta|$ has many small values, the wobbles of straight flight, and a tail of large ones, the circles in thermals. As in Vilpellet, $\theta^*$ is the point between the two where the curve changes concavity (the inflection point). It is found on the smoothed histogram, and depending on how much it is smoothed it lies between \phasesFoundTurnLow{} and \phasesFoundTurnHigh~rad/s.\\
+Counting in each window how many of the \phasesStrongest{} strongest turns go to the same side, nearly every window has \phasesStrongest{} (in a thermal) or far fewer: the threshold of \phasesStrongestMin{} falls where windows are rare (question~\ref{s:lato}).\\
+For the \phasesShare\% threshold of ``straight'' there is no such point: in $\phasesShareAll\%$ of the windows all \phasesWindow{} turns are weak, and in the others their number is spread almost uniformly. Vilpellet's convention stays (question~\ref{s:dritto}).
 
 \paragraph{Moving the thresholds.}
 On \phasesChecksFlights{} random flights the thresholds were moved one at a time, and the phases compared with those of the values in use (table~\ref{tab:sensibilita}). The time in search depends above all on the threshold for ``straight'', the time in climb on how ``one way'' is decided.
@@ -506,18 +523,18 @@ On \phasesChecksFlights{} random flights the thresholds were moved one at a time
 The paper~\cite{vilpellet2026} describes the method in words, and his code~\cite{codice2025} does something else in places. The phases of this report depart from it in four points.
 \begin{itemize}
 \item \textbf{The model}: Vilpellet uses a \emph{hidden Markov model}, here there is a fixed rule (appendix~\ref{app:hmm}).
-\item \textbf{The turn rate}: in his code it comes from smoothed positions and is then averaged; here it is taken in a single step from the headings before and after (choice~\ref{s:virata}).
-\item \textbf{One way}: his code is followed, not the paper (choice~\ref{s:lato}). With the paper's rule, that is counting all the turns in the window and not only the \phasesStrongest{} strongest, on \phasesChecksFlights{} flights $\phasesPaperChanged\%$ of the seconds change phase: climb drops from \phasesChecksClimb{} to \phasesPaperClimb\% of the time, search rises to \phasesPaperSearch\%, and in search the pilot rises on average ($\phasesPaperSearchRate$~m/s instead of $\phasesChecksSearchRate$~m/s).
-\item \textbf{The vote}: \phasesVote~s per side instead of about \phasesHisVote{} (choice~\ref{s:voto}).
+\item \textbf{The turn rate}: in his code it comes from smoothed positions and is then averaged; here it is taken in a single step from the headings before and after.
+\item \textbf{One way}: his code is followed, not the paper (question~\ref{s:lato}). With the paper's rule, that is counting all the turns in the window and not only the \phasesStrongest{} strongest, on \phasesChecksFlights{} flights $\phasesPaperChanged\%$ of the seconds change phase: climb drops from \phasesChecksClimb{} to \phasesPaperClimb\% of the time, search rises to \phasesPaperSearch\%, and in search the pilot rises on average ($\phasesPaperSearchRate$~m/s instead of $\phasesChecksSearchRate$~m/s).
+\item \textbf{The vote}: it is in his code but not in the paper; here it is \phasesVote~s per side instead of about \phasesHisVote.
 \end{itemize}
 Compared with Vilpellet, a little more time goes into search: $\phasesOurSearchShare\%$ against $\phasesHisSearchShare\%$ on the common flights. About half of the difference comes from the shorter vote: with \phasesHisVote~s per side search drops to $\phasesOurSearchShareHigh\%$, against his $\phasesHisSearchShareHigh\%$. The rest comes from the other differences, not separated from each other.
 
 \section{A more complex model gives the same phases}
 \label{app:hmm}
-Vilpellet does not use a fixed rule but a \emph{hidden Markov model} (HMM), which learns from the flights and ties each second to its neighbours. One is built here on the same three questions, to see what it adds.
+Vilpellet does not use a fixed rule but a \emph{hidden Markov model} (HMM), which learns from the flights and ties each second to its neighbours. One is built here on the same three questions: it is the model that led to the rule.
 
 \paragraph{The model.}
-From one second to the next the phase stays the same or changes with fixed probabilities, and each phase gives each of the 8 combinations of answers with its own probabilities. With the probabilities of the initial phase, these are \phasesHmmFree{} free numbers.
+From one second to the next the phase stays the same or changes with fixed probabilities, and each phase gives each of the 8 symbols with its own probabilities. With the probabilities of the initial phase, these are \phasesHmmFree{} free numbers.
 The Baum--Welch algorithm estimates them on all \phasesFlights{} flights together, without any phases known in advance: it starts from rough numbers and corrects them until none changes by more than \phasesHmmTolerance{} (\phasesHmmRounds{} rounds).
 The starting point is the meaning given to each phase (table~\ref{tab:partenza}), with probability \phasesHmmStay{} of staying in the same phase and equally likely initial phases.
 Then the Viterbi algorithm finds the most probable sequence of phases of each flight, and the same \phasesVote~s vote is applied.
@@ -532,18 +549,18 @@ Then the Viterbi algorithm finds the most probable sequence of phases of each fl
 
 \paragraph{The comparison.}
 After the vote the rule and the HMM give the same phase in $\phasesHmmSame\%$ of the seconds, and in 99 flights out of 100 in at least $\phasesHmmFlight\%$. The number of phases, the time and the durations match (table~\ref{tab:hmm}).
-The reason is that in the learned model each combination of answers belongs almost only to one phase, the same as in the rule: the probability that another phase gives it is at most $\phasesHmmOtherMax\%$. So the HMM changes phase almost as soon as the answers change, like the rule.
+The reason is in table~\ref{tab:emissioni}: in the learned model each symbol comes almost only from one phase, the same one the rule assigns it to. The other two phases give it in at most $\phasesHmmOtherMax\%$ of their seconds. Given the symbol, the phase is therefore almost certain: this is why a rule that ties each symbol directly to a phase is enough. The HMM also takes the neighbouring seconds into account, but finds almost nothing to correct.
 
 \begin{table}[ht]
 \centering
 \small
-\input{tables/phases_hmm_en.tex}
-\caption{The phases of all the flights to study with the rule and with the HMM, after the same vote.}
-\label{tab:hmm}
+\input{tables/phases_hmm_emit_en.tex}
+\caption{The symbols given by each phase in the HMM trained on the clean flights. Each column on the right is a phase and sums to 100. In bold, the phase the rule assigns the symbol to.}
+\label{tab:emissioni}
 \end{table}
 
 \paragraph{Within what limits.}
-The comparison holds for these three questions and for this starting point, which already assigns each combination to the phase of the rule. The training can move a combination to another phase, but it does not.
+The comparison holds for these three questions and for this starting point, which already assigns each symbol to the phase of the rule. The training can move a symbol to another phase, but it does not.
 Starting from other numbers an HMM can end up elsewhere. In earlier work, described in the method note, the most likely model had a search that flew straight for about half of the time, which is not the meaning given to search.
 With the meaning given here to the phases, then, the HMM adds nothing. It cannot tell whether the phases are right, because it learns from the same three answers.
 

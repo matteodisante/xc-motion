@@ -59,7 +59,8 @@ HIS_VOTE = 45
 VOTES = (15, VOTE, HIS_VOTE)
 """s, the votes compared; the middle one is the reference of A"""
 VIEWER = Path("/Volumes/SSD_DATA/xc-viewer-data/paragliders/derived")
-"""Vilpellet's data: flights_meta.parquet and segmentation/vilpellet/phase_segments.parquet"""
+"""flights_meta.parquet and segmentation/vilpellet/phase_segments.parquet: the phases of Vilpellet's model, rewritten from his
+code and applied to our flights with his own parameters, not trained again"""
 RAW = Path("/Volumes/SSD_DATA/xc-viewer-data/paragliders/raw/igc")
 """the raw IGC files, in <season>/<date>_<flight_id>.igc"""
 EXAMPLE = 20297429

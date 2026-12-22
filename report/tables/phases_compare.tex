@@ -1,0 +1,14 @@
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & & \multicolumn{3}{c}{\% del tempo} & \multicolumn{3}{c}{durata mediana (s)} & \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+metodo & fasi all'ora & climb & search & transition & climb & search & transition & \% stessa fase \\
+\midrule
+\multicolumn{9}{l}{\emph{tutti i voli puliti, voto di 30~s per lato}} \\
+regola & 24.9 & 31 & 16 & 53 & 98 & 46 & 127 &  \\
+HMM riallenato & 24.8 & 31 & 16 & 53 & 98 & 46 & 127 & 99.9 \\
+\multicolumn{9}{l}{\emph{90\,962 voli in comune, voto di 45~s per lato}} \\
+regola & 19.6 & 32 & 14 & 54 & 130 & 55 & 178 &  \\
+HMM di Vilpellet & 19.4 & 32 & 12 & 56 & 127 & 53 & 177 & 95.7 \\
+\bottomrule
+\end{tabular}

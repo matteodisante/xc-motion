@@ -86,9 +86,10 @@ I primi e gli ultimi \phasesFirst~s di un volo non hanno una finestra completa: 
 \section{Dalle risposte alle fasi}
 
 \subsection{La regola}
-La regola (\f{rule}) assegna una fase a ogni combinazione di risposte:
+La regola (\f{rule}) assegna una fase a ogni combinazione di risposte (1 = sì, 0 = no):
 \begin{center}
 \small
+\setlength{\tabcolsep}{4pt}
 \input{../../report/tables/phases_rule.tex}
 \end{center}
 L'ultima colonna dice quanta parte dei secondi di quella fase, prima del voto, ha quella combinazione. Un giro largo può rispondere sì anche a \guillemotleft dritto\guillemotright: se sale girando da un lato, è climb.
@@ -192,7 +193,7 @@ voto & non citato & 90~s: 45 prima e 44 dopo & \phasesVoteAll~s: \phasesVote{} p
 
 Per \guillemotleft un lato\guillemotright{} si segue il codice perché la regola dell'articolo conta anche le virate deboli, il cui segno è quasi solo rumore del GPS. Con quella (la riga \guillemotleft virate più forti\guillemotright{} con \phasesWindow{} nella sezione~\ref{sec:soglie}) climb scende dal \phasesChecksClimb{} al \phasesPaperClimb\% del tempo, e in search si sale in media a $\phasesPaperSearchRate$~m/s invece di $\phasesChecksSearchRate$: pezzi di climb finiscono in search.
 
-Le fasi si confrontano con quelle di Vilpellet sui \phasesHisFlights{} voli in comune, contando solo i secondi che hanno una fase in tutte e due. Il suo orologio parte da un altro istante del volo: si riporta a quello di questi dati volo per volo.
+Le fasi di Vilpellet sono quelle del suo modello, riscritto dal suo codice e applicato a questi voli con i parametri stimati da lui, senza riallenarlo. Il confronto è sui \phasesHisFlights{} voli in comune, contando solo i secondi che hanno una fase in tutte e due. Il suo orologio parte da un altro istante del volo: si riporta a quello di questi dati volo per volo.
 \begin{center}
 \small
 \begin{tabular}{@{}lrrrr@{}}

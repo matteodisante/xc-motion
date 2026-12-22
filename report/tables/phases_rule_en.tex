@@ -1,14 +1,14 @@
-\begin{tabular}{ccclr}
+\begin{tabular}{cccllr}
 \toprule
-straight & rising & one way & phase & \% of the phase \\
+straight & rising & one way & phase & what the pilot does & \% of the phase \\
 \midrule
-no & yes & yes & climb & 96 \\
-yes & yes & yes & climb & 4 \\
-yes & no & no & transition & 78 \\
-yes & yes & no & transition & 19 \\
-yes & no & yes & transition & 3 \\
-no & yes & no & search & 43 \\
-no & no & no & search & 30 \\
-no & no & yes & search & 27 \\
+0 & 1 & 1 & climb & climbs in a thermal by circling & 96 \\
+1 & 1 & 1 & climb & climbs in a thermal with wide circles (over 30~s) & 4 \\
+1 & 0 & 0 & transition & glides straight and descends & 78 \\
+1 & 1 & 0 & transition & flies straight and rises, e.g.\ along a ridge & 19 \\
+1 & 0 & 1 & transition & descends along a wide bend & 3 \\
+0 & 1 & 0 & search & turns this way and that, and rises & 43 \\
+0 & 0 & 0 & search & turns this way and that, and descends & 30 \\
+0 & 0 & 1 & search & circles, but without rising & 27 \\
 \bottomrule
 \end{tabular}

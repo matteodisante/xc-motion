@@ -1,14 +1,14 @@
-\begin{tabular}{ccclr}
+\begin{tabular}{cccllr}
 \toprule
-dritto & sale & un lato & fase & \% della fase \\
+dritto & sale & un lato & fase & che cosa fa il pilota & \% della fase \\
 \midrule
-no & sì & sì & climb & 96 \\
-sì & sì & sì & climb & 4 \\
-sì & no & no & transition & 78 \\
-sì & sì & no & transition & 19 \\
-sì & no & sì & transition & 3 \\
-no & sì & no & search & 43 \\
-no & no & no & search & 30 \\
-no & no & sì & search & 27 \\
+0 & 1 & 1 & climb & sale in termica girando in tondo & 96 \\
+1 & 1 & 1 & climb & sale in termica con giri larghi (oltre 30~s) & 4 \\
+1 & 0 & 0 & transition & plana dritto e scende & 78 \\
+1 & 1 & 0 & transition & va dritto e sale, per esempio lungo un costone & 19 \\
+1 & 0 & 1 & transition & scende con una curva larga & 3 \\
+0 & 1 & 0 & search & gira di qua e di là, e sale & 43 \\
+0 & 0 & 0 & search & gira di qua e di là, e scende & 30 \\
+0 & 0 & 1 & search & gira in tondo, ma senza salire & 27 \\
 \bottomrule
 \end{tabular}

@@ -1,0 +1,14 @@
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & & \multicolumn{3}{c}{\% of time} & \multicolumn{3}{c}{median duration (s)} & \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+method & phases per hour & climb & search & transition & climb & search & transition & \% same phase \\
+\midrule
+\multicolumn{9}{l}{\emph{all the clean flights, vote of 30~s per side}} \\
+rule & 24.9 & 31 & 16 & 53 & 98 & 46 & 127 &  \\
+retrained HMM & 24.8 & 31 & 16 & 53 & 98 & 46 & 127 & 99.9 \\
+\multicolumn{9}{l}{\emph{90\,962 common flights, vote of 45~s per side}} \\
+rule & 19.6 & 32 & 14 & 54 & 130 & 55 & 178 &  \\
+Vilpellet's HMM & 19.4 & 32 & 12 & 56 & 127 & 53 & 177 & 95.7 \\
+\bottomrule
+\end{tabular}
