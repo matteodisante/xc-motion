@@ -16,6 +16,7 @@
 
 \input{numbers/clean.tex}
 \input{numbers/terrain.tex}
+\input{numbers/opening.tex}
 \input{numbers/phases.tex}
 
 \title{The effect of terrain and groups on the dynamics of paraglider flights}
@@ -28,8 +29,8 @@
 \section{Data}
 The flights are the paraglider flights of the Coupe Fédérale de Distance (FFVL): \cleanRaw{} IGC tracks.
 Each flight also has an entry in the FFVL catalogue, which records, among other things, the wing, the type of route (for example a triangle or free distance) and the names of the take-off and landing sites.
-Only the département of the take-off is needed here, to select the flights in mainland France (rule~\ref{r:francia}).\\
-The \cleanStudy{} flights that pass the cleaning are studied (section~\ref{sec:pulizia}).\\
+The département of the take-off is needed here, to select the flights in mainland France (rule~\ref{r:francia}). The type of route is not used to select the flights (section~\ref{sec:open}).\\
+The \cleanStudy{} flights that pass the cleaning are studied (section~\ref{sec:pulizia}); among these, the effect of terrain and of the group is measured on the open flights, those that land far from the take-off (section~\ref{sec:open}).\\
 Almost all the others are still kept (table~\ref{tab:pulizia}, last row), because they tell whether a pilot flew alone (alone = with nobody within 10~km).
 
 \section{Cleaning}
@@ -120,13 +121,25 @@ The code is in \texttt{src/clean/clean.py}, and each rule has a test in \texttt{
 The terrain is divided into four classes by altitude, with the thresholds of Hernández-Aguayo, Cristelli and Benzaquen~\cite{hernandez2026} (their \href{https://arxiv.org/html/2608.00241v2\#S2.E1}{eq.~1}).
 
 \begin{enumerate}
-\item \textbf{Class of a point of the terrain.} The altitudes are the official ones of IGN, the French public mapping agency~\cite{bdalti}: one every 25~m (appendix~\ref{app:dem}). Each 25~m cell is given the mean altitude of the $\terrainSquare \times \terrainSquare$~km square centred on it\footnote{The mean of the square is used, not the altitude of the single 25~m cell, because the class must describe the area: a narrow valley floor in the middle of the Alps is not plains.}: below \terrainPlainsMax~m it is plains, between \terrainPlainsMax{} and \terrainHillsMax~m hills, between \terrainHillsMax{} and \terrainLowMax~m low mountains, from \terrainLowMax~m up high mountains (figure~\ref{fig:terreno}).
+\item \textbf{Class of a point of the terrain.} The altitudes are the official ones of IGN, the French public mapping agency~\cite{bdalti}: one every 25~m (appendix~\ref{app:dem}). Each 25~m cell is given the mean altitude of the $\terrainSquare \times \terrainSquare$~km square centred on it\footnote{The mean of the square is used, not the altitude of the single 25~m cell, because the class must describe the area: a narrow valley floor in the middle of the Alps is not plains.}. This mean altitude gives the class of the cell (figure~\ref{fig:terreno}):
+  \begin{itemize}
+  \item \textbf{plains}: below \terrainPlainsMax~m;
+  \item \textbf{hills}: between \terrainPlainsMax{} and \terrainHillsMax~m;
+  \item \textbf{low mountains}: between \terrainHillsMax{} and \terrainLowMax~m;
+  \item \textbf{high mountains}: from \terrainLowMax~m up.
+  \end{itemize}
   The mean is taken over the 25~m cells of the square that have an altitude\footnote{When a cell has no altitude, it is usually not because of an error. The IGN data stop a little beyond the border, so a square near the border can include cells in Spain, Italy or Switzerland, for which there is no altitude. The same happens on the coast, where part of the square is sea.}. If they are fewer than half, the 25~m cell at the centre gets no class: too little is known about its surroundings.
 \item \textbf{Class of a fix.} It is the class of the 25~m cell it falls in. Fixes over the sea, beyond the border or on a 25~m cell with no class have none: they are $\terrainFixesNone\%$ of the fixes.
-\item \textbf{Class of a flight.} It is the class of at least $\terrainShare\%$ of all its fixes, including those with no class. For example, a flight with $75\%$ of its fixes over plains and $25\%$ over the sea is not a plains flight. If no class reaches $\terrainShare\%$, the flight is mixed. Table~\ref{tab:soglie} gives how many flights fall in each class.
-
-The $\terrainShare\%$ threshold is still provisional (table~\ref{tab:soglie}). Choosing it is a trade-off between bias and variance. The higher the threshold, the surer it is that a flight stayed over the terrain of its class, so the bias is low. But there are few flights, above all in the high mountains, and the estimates have a high variance. Lowering the threshold fills the classes and makes the estimates more precise: at $50\%$ the high-mountain flights would more than double. But a flight may then have spent up to half its time over other terrain. The estimates of one class drift towards those of the others, and the bias grows. With $\terrainShare\%$, each flight stayed over the same terrain almost all the time.
+\item \textbf{Terrain of a flight.} The flights are divided into three groups, by the terrain they fly over. What counts is the altitude of the ground, not that of the pilot:
+  \begin{itemize}
+  \item \textbf{flatlands}: at least $\terrainShare\%$ of the fixes are over plains (below \terrainPlainsMax~m);
+  \item \textbf{middle lands}: at least $\terrainShare\%$ of the fixes are over hills (between \terrainPlainsMax{} and \terrainHillsMax~m);
+  \item \textbf{highlands}: at least $\terrainShare\%$ of the fixes are over mountains, low or high (from \terrainHillsMax~m up).
+  \end{itemize}
+  All the other flights are mixed, that is, they cross several zones for times that are not negligible (over $\terrainElsewhere\%$ of the flight), and are not used in the comparison between terrains.
 \end{enumerate}
+
+The threshold is high, $\terrainShare\%$, to be really sure that a flight belongs to its terrain, and that it does so for its whole duration: at most $\terrainElsewhere\%$ of the time is spent elsewhere. Table~\ref{tab:open} gives how many flights are left on each terrain.
 
 \begin{figure}[ht]
 \centering
@@ -135,22 +148,65 @@ The $\terrainShare\%$ threshold is still provisional (table~\ref{tab:soglie}). C
 \label{fig:terreno}
 \end{figure}
 
+The code is in \texttt{src/terrain/terrain.py}, with the tests in \texttt{tests/terrain/test\_terrain.py}.
 
+\section{Open and closed flights}
+\label{sec:open}
+Some flights move away from the take-off and land far from it, others come back. To tell them apart, the ratio of two distances from the take-off is used (figure~\ref{fig:rho}): that of the landing, $d_{\mathrm{fin}}$, and that of the farthest point reached, $d_{\max}$:
+\[
+\rho = \frac{d_{\mathrm{fin}}}{d_{\max}} = \frac{|\mathbf{r}(T) - \mathbf{r}(0)|}{\max_{0 \le t \le T} |\mathbf{r}(t) - \mathbf{r}(0)|},
+\]
+where $\mathbf{r}(t) = (x, y)$ is the horizontal position at time $t$ and $T$ is the duration of the flight. Take-off and landing are the first and the last fix of the cleaned flight.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}, gap/.style={<->, >=stealth, dashed, line width=0.8pt, shorten <=3pt, shorten >=3pt}]
+\draw[gray!60!black, line width=1.3pt] plot[smooth, tension=0.7] coordinates {(0,0) (0.7,0.8) (1.7,0.9) (2.5,1.6) (3.6,1.5) (4.5,2.1) (5.5,2.0) (6.3,1.5) (5.8,0.4) (4.9,-0.1) (4.2,-0.9) (2.9,-1.0)};
+\draw[gap, phtransition] (0,0) -- node[above, sloped, pos=0.6, inner sep=2pt] {$d_{\max}$} (6.3,1.5);
+\draw[gap, phsearch] (0,0) -- node[below, sloped, inner sep=2pt] {$d_{\mathrm{fin}}$} (2.9,-1.0);
+\fill (0,0) circle (2.2pt) node[left=3pt] {take-off};
+\fill (6.3,1.5) circle (2.2pt) node[right=3pt] {farthest point};
+\fill (2.9,-1.0) circle (2.2pt) node[below=3pt] {landing};
+\end{tikzpicture}
+\caption{A flight seen from above, a sketch. Here $d_{\mathrm{fin}}$ is about half of $d_{\max}$, so $\rho \approx 0.5$: the flight is in between.}
+\label{fig:rho}
+\end{figure}
+
+If the flight ends where it started $\rho = 0$, if it ends at its farthest point $\rho = 1$. A flight is:
+\begin{itemize}
+\item \textbf{open} if $\rho > \openingOpen$;
+\item \textbf{closed} if $\rho < \openingClosed$;
+\item \textbf{in between} otherwise.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\textwidth]{fig/opening_en.pdf}
+\caption{How many flights have a given $\rho$, as a percentage of the flights on each terrain, in bins of $\openingBin$. The ranges of the closed and open flights are in grey.}
+\label{fig:open}
+\end{figure}
 
 \begin{table}[ht]
 \centering
 \small
 \setlength{\tabcolsep}{4pt}
-\input{tables/terrain_thresholds_en.tex}
-\caption{The \cleanStudy{} flights to study, by class, as the minimum share of fixes required of a flight varies. The chosen threshold is $\terrainShare\%$. Mixed flights are not used in the comparison between terrains. The two most frequent classes of a mixed flight are almost always hills and low mountains ($\terrainMixedHillsLow\%$ of the cases) or low and high mountains ($\terrainMixedLowHigh\%$).
-Mixed flights are also longer (median duration \terrainMixedHours~h against \terrainPureHours~h for the others): those who fly longer cross more terrain.}
-\label{tab:soglie}
+\input{tables/opening_en.tex}
+\caption{Closed, in-between and open flights on each terrain. The percentages are over the flights of the row.}
+\label{tab:open}
 \end{table}
 
+\paragraph{Why these thresholds.} On every terrain most flights are either closed or open (figure~\ref{fig:open}). Open flights form a sharp peak near $\rho = 1$ on every terrain. At $\openingClosed$, instead, there is no sharp separation outside the flatlands: it is a convention, but the closed flights are not used in the analyses that follow.
 
+\paragraph{Why only open flights.} To study the effect of terrain and of the group only the open flights are used, for two reasons:
+\begin{itemize}
+\item \textbf{Coming back hides the effect of terrain at long times.} The longer the time interval $\tau$ over which the motion is observed, the more the terrain can make itself felt. At long $\tau$, in fact, what matters most is the shape of the route, while how climbs in thermals and glides alternate along the way matters less (section~\ref{sec:moto}). And the shape of the route is precisely what the terrain influences. The longest possible $\tau$ are therefore the interesting ones. But if at those $\tau$ the pilot is on the way home, the straight-line distance covered stops growing, and the exponent $\alpha$, which says how fast it grows, collapses. That value of $\alpha$ describes the way home, not the motion over that terrain. To keep $\alpha$ from describing these returns to the take-off, only the open flights are studied.
+\item \textbf{Coming back gets mistaken for terrain.} In the highlands closed flights outnumber open ones ($\openingHighClosed\%$ against $\openingHighOpen\%$), in the flatlands it is the opposite ($\openingFlatClosed\%$ against $\openingFlatOpen\%$; table~\ref{tab:open}). This is probably not due to chance: the terrain may also influence the choice of coming back or not. What matters here, though, is how the terrain changes the motion, not this choice, and with all the flights together an effect of coming back would look like an effect of the mountains. With open flights only, instead, the differences in $\alpha$ between terrains can be attributed to the terrain.
+\end{itemize}
+The results therefore hold only for open flights: there are \openingUsed{} of them, not counting the mixed ones.
 
+\paragraph{Why not the FFVL route type.} The catalogue says whether a flight was declared as free distance or as a closed route, for example a triangle, but this does not always match the track. Of the \openingFree{} free-distance flights only $\openingFreeOpen\%$ are open according to $\rho$, and $\openingFreeClosed\%$ are actually closed. For this reason the FFVL classification is not suited to the purposes of this report.
 
-The code is in \texttt{src/terrain/terrain.py}, with the tests in \texttt{tests/terrain/test\_terrain.py}.
+The code is in \texttt{src/opening/opening.py}, with the tests in \texttt{tests/opening/test\_opening.py}.
 
 \section{Splitting flights into phases}
 \label{sec:fasi}

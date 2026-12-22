@@ -15,6 +15,7 @@
 
 \input{numbers/clean.tex}
 \input{numbers/terrain.tex}
+\input{numbers/opening.tex}
 \input{numbers/phases.tex}
 
 \title{Effetto del terreno e dei gruppi sulla dinamica dei voli in parapendio}
@@ -27,8 +28,8 @@
 \section{Dati}
 I voli sono quelli di parapendio della Coupe Fédérale de Distance (FFVL): \cleanRaw{} tracce IGC.
 Ogni volo ha anche una scheda nel catalogo della FFVL, che contiene, fra le altre cose, la vela usata, il tipo di percorso (per esempio triangolo o distanza libera) e i nomi dei siti di decollo e di atterraggio.
-Qui serve solo il dipartimento del decollo, per scegliere i voli in Francia continentale (regola~\ref{r:francia}).\\
-Si studiano i \cleanStudy{} che superano la pulizia (sezione~\ref{sec:pulizia}).\\
+Qui serve il dipartimento del decollo, per scegliere i voli in Francia continentale (regola~\ref{r:francia}). Il tipo di percorso non si usa per scegliere i voli (sezione~\ref{sec:open}).\\
+Si studiano i \cleanStudy{} che superano la pulizia (sezione~\ref{sec:pulizia}); fra questi, l'effetto del terreno e del gruppo si misura sui voli open, cioè quelli che atterrano lontano dal decollo (sezione~\ref{sec:open}).\\
 Si tengono comunque quasi tutti gli altri (tabella~\ref{tab:pulizia}, ultima riga), che servono a dire se un pilota ha volato da solo (solo = senza nessuno entro 10~km).
 
 \section{Pulizia}
@@ -119,13 +120,25 @@ Il codice è \texttt{src/clean/clean.py}, e ogni regola ha un test in \texttt{te
 Il terreno si divide in quattro classi secondo la quota, con le soglie di Hernández-Aguayo, Cristelli e Benzaquen~\cite{hernandez2026} (la loro \href{https://arxiv.org/html/2608.00241v2\#S2.E1}{eq.~1}).
 
 \begin{enumerate}
-\item \textbf{Classe di un punto del terreno.} Le quote sono quelle ufficiali dell'IGN, l'istituto geografico pubblico francese~\cite{bdalti}: una ogni 25~m (appendice~\ref{app:dem}). Per ogni cella da 25~m si prende la quota media del quadrato di $\terrainSquare \times \terrainSquare$~km centrato su di lei\footnote{Si usa la media del quadrato e non la quota della singola cella da 25~m perché la classe deve descrivere la zona: un fondovalle stretto in mezzo alle Alpi non è pianura.}: sotto \terrainPlainsMax~m è pianura, fra \terrainPlainsMax{} e \terrainHillsMax~m collina, fra \terrainHillsMax{} e \terrainLowMax~m bassa montagna, da \terrainLowMax~m in su alta montagna (figura~\ref{fig:terreno}).
+\item \textbf{Classe di un punto del terreno.} Le quote sono quelle ufficiali dell'IGN, l'istituto geografico pubblico francese~\cite{bdalti}: una ogni 25~m (appendice~\ref{app:dem}). Per ogni cella da 25~m si prende la quota media del quadrato di $\terrainSquare \times \terrainSquare$~km centrato su di lei\footnote{Si usa la media del quadrato e non la quota della singola cella da 25~m perché la classe deve descrivere la zona: un fondovalle stretto in mezzo alle Alpi non è pianura.}. Ogni cella prende la sua classe da questa quota media (figura~\ref{fig:terreno}):
+  \begin{itemize}
+  \item \textbf{pianura}: sotto \terrainPlainsMax~m;
+  \item \textbf{collina}: fra \terrainPlainsMax{} e \terrainHillsMax~m;
+  \item \textbf{bassa montagna}: fra \terrainHillsMax{} e \terrainLowMax~m;
+  \item \textbf{alta montagna}: da \terrainLowMax~m in su.
+  \end{itemize}
   La media si fa sulle celle da 25~m del quadrato che hanno una quota\footnote{Se a una cella manca la quota, di solito non è per un errore. I dati dell'IGN si fermano poco oltre il confine: un quadrato vicino al confine può quindi comprendere celle in Spagna, in Italia o in Svizzera, per le quali non c'è una quota. Lo stesso succede sulla costa, dove una parte del quadrato è mare.}. Se sono meno di metà, la cella da 25~m al centro resta senza classe: dei suoi dintorni si sa troppo poco.
 \item \textbf{Classe di un fix.} È quella della cella da 25~m in cui cade. I fix in mare, oltre confine o su una cella da 25~m senza classe non ne hanno una: sono lo $\terrainFixesNone\%$ dei fix.
-\item \textbf{Classe di un volo.} È quella di almeno l'$\terrainShare\%$ di tutti i suoi fix, compresi quelli senza classe. Per esempio, un volo con il $75\%$ dei fix in pianura e il $25\%$ in mare non è di pianura. Se nessuna classe arriva all'$\terrainShare\%$, il volo è misto. La tabella~\ref{tab:soglie} dice quanti voli cadono in ogni classe.
-
-La soglia dell'$\terrainShare\%$ è ancora provvisoria (tabella~\ref{tab:soglie}). Sceglierla è un compromesso fra distorsione (\emph{bias}) e varianza. Più la soglia è alta, più è sicuro che un volo sia stato sul terreno della sua classe, quindi la distorsione è bassa. Però i voli sono pochi, soprattutto in alta montagna, e le stime hanno una varianza alta. Abbassando la soglia, le classi si popolano e le stime diventano più precise: al $50\%$ quelli di alta montagna sarebbero più del doppio. Però un volo può aver passato fino a metà del tempo su altri terreni. Le stime di una classe si avvicinano allora a quelle delle altre, e la distorsione cresce. Con l'$\terrainShare\%$ ogni volo è stato quasi sempre sullo stesso terreno.
+\item \textbf{Terreno di un volo.} I voli si dividono in tre gruppi, secondo il terreno che sorvolano. Conta la quota del suolo, non quella del pilota:
+  \begin{itemize}
+  \item \textbf{flatlands}: almeno il $\terrainShare\%$ dei fix è in pianura (sotto \terrainPlainsMax~m);
+  \item \textbf{middle lands}: almeno il $\terrainShare\%$ dei fix è in collina (fra \terrainPlainsMax{} e \terrainHillsMax~m);
+  \item \textbf{highlands}: almeno il $\terrainShare\%$ dei fix è in montagna, bassa o alta (da \terrainHillsMax~m in su).
+  \end{itemize}
+  Tutti gli altri voli sono misti, ovvero attraversano più zone per tempi non trascurabili (oltre il $\terrainElsewhere\%$ del volo), e non si usano nel confronto fra terreni. 
 \end{enumerate}
+
+La soglia è alta, il $\terrainShare\%$, perché si vuole essere davvero sicuri che un volo appartenga al suo terreno, e che sia così per tutta la sua durata: al massimo il $\terrainElsewhere\%$ del tempo è passato altrove. Quanti voli restano su ogni terreno è nella tabella~\ref{tab:open}.
 
 \begin{figure}[ht]
 \centering
@@ -134,22 +147,65 @@ La soglia dell'$\terrainShare\%$ è ancora provvisoria (tabella~\ref{tab:soglie}
 \label{fig:terreno}
 \end{figure}
 
+Il codice è \texttt{src/terrain/terrain.py}, con i test in \texttt{tests/terrain/test\_terrain.py}.
 
+\section{Voli open e closed}
+\label{sec:open}
+Alcuni voli si allontanano dal decollo e atterrano lontano, altri tornano indietro. Per distinguerli si usa il rapporto fra due distanze dal decollo (figura~\ref{fig:rho}): quella dell'atterraggio, $d_{\mathrm{fin}}$, e quella del punto più lontano raggiunto, $d_{\max}$:
+\[
+\rho = \frac{d_{\mathrm{fin}}}{d_{\max}} = \frac{|\mathbf{r}(T) - \mathbf{r}(0)|}{\max_{0 \le t \le T} |\mathbf{r}(t) - \mathbf{r}(0)|},
+\]
+dove $\mathbf{r}(t) = (x, y)$ è la posizione orizzontale al tempo $t$ e $T$ è la durata del volo. Decollo e atterraggio sono il primo e l'ultimo fix del volo pulito.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}, gap/.style={<->, >=stealth, dashed, line width=0.8pt, shorten <=3pt, shorten >=3pt}]
+\draw[gray!60!black, line width=1.3pt] plot[smooth, tension=0.7] coordinates {(0,0) (0.7,0.8) (1.7,0.9) (2.5,1.6) (3.6,1.5) (4.5,2.1) (5.5,2.0) (6.3,1.5) (5.8,0.4) (4.9,-0.1) (4.2,-0.9) (2.9,-1.0)};
+\draw[gap, phtransition] (0,0) -- node[above, sloped, pos=0.6, inner sep=2pt] {$d_{\max}$} (6.3,1.5);
+\draw[gap, phsearch] (0,0) -- node[below, sloped, inner sep=2pt] {$d_{\mathrm{fin}}$} (2.9,-1.0);
+\fill (0,0) circle (2.2pt) node[left=3pt] {decollo};
+\fill (6.3,1.5) circle (2.2pt) node[right=3pt] {punto più lontano};
+\fill (2.9,-1.0) circle (2.2pt) node[below=3pt] {atterraggio};
+\end{tikzpicture}
+\caption{Un volo visto dall'alto, uno schema. Qui $d_{\mathrm{fin}}$ è circa metà di $d_{\max}$, quindi $\rho \approx 0.5$: il volo è intermedio.}
+\label{fig:rho}
+\end{figure}
+
+Se il volo finisce dove è iniziato $\rho = 0$, se finisce nel suo punto più lontano $\rho = 1$. Un volo è:
+\begin{itemize}
+\item \textbf{open} se $\rho > \openingOpen$;
+\item \textbf{closed} se $\rho < \openingClosed$;
+\item \textbf{intermedio} negli altri casi.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\textwidth]{fig/opening.pdf}
+\caption{Quanti voli hanno un certo $\rho$, in percentuale dei voli di ogni terreno, a intervalli di $\openingBin$. In grigio le zone dei voli closed e open.}
+\label{fig:open}
+\end{figure}
 
 \begin{table}[ht]
 \centering
 \small
 \setlength{\tabcolsep}{4pt}
-\input{tables/terrain_thresholds.tex}
-\caption{I \cleanStudy{} voli da studiare, per classe, al variare della percentuale minima di fix richiesta a un volo. La soglia scelta è l'$\terrainShare\%$. I voli misti non si usano nel confronto fra terreni. Le due classi più frequenti di un volo misto sono quasi sempre collina e bassa montagna ($\terrainMixedHillsLow\%$ dei casi) o bassa e alta montagna ($\terrainMixedLowHigh\%$).
-I voli misti sono anche più lunghi (durata mediana \terrainMixedHours~h contro \terrainPureHours~h degli altri): chi vola di più attraversa più terreni.}
-\label{tab:soglie}
+\input{tables/opening.tex}
+\caption{Voli closed, intermedi e open su ogni terreno. Le percentuali sono sui voli della riga.}
+\label{tab:open}
 \end{table}
 
+\paragraph{Perché queste soglie.} Su ogni terreno la maggior parte dei voli è closed oppure open (figura~\ref{fig:open}). I voli open formano un picco netto vicino a $\rho = 1$ su tutti i terreni. A $\openingClosed$ invece, fuori dalle flatlands, non c'è una separazione netta: è una convenzione, ma i voli closed non si usano nelle analisi che seguono.
 
+\paragraph{Perché solo i voli open.} Per studiare l'effetto del terreno e del gruppo si usano solo i voli open, per due motivi:
+\begin{itemize}
+\item \textbf{Il ritorno nasconde l'effetto del terreno a tempi lunghi.} Più è lungo l'intervallo di tempo $\tau$ su cui si guarda il moto, più il terreno ha modo di farsi sentire. A $\tau$ lunghi, infatti, conta soprattutto la forma del percorso, mentre conta meno come si alternano le salite in termica e le planate lungo la strada (sezione~\ref{sec:moto}). E il terreno influisce proprio sulla forma del percorso. Interessano quindi i $\tau$ più lunghi possibile. Se però a quei $\tau$ il pilota sta tornando a casa, la distanza percorsa in linea d'aria smette di crescere, e l'esponente $\alpha$, che dice quanto in fretta cresce, crolla. Quel valore di $\alpha$ descrive il ritorno, non il moto su quel terreno. Per evitare che $\alpha$ descriva questi ritorni al decollo, si studiano solo i voli open.
+\item \textbf{Il ritorno si confonde con il terreno.} Nelle highlands i voli closed sono più degli open ($\openingHighClosed\%$ contro $\openingHighOpen\%$), nelle flatlands è il contrario ($\openingFlatClosed\%$ contro $\openingFlatOpen\%$; tabella~\ref{tab:open}). Probabilmente non è un caso: il terreno può influire anche sulla scelta di tornare o no. Qui però interessa come il terreno cambia il moto, non questa scelta, e usando tutti i voli un effetto del ritorno sembrerebbe un effetto della montagna. Con i soli voli open, invece, le differenze di $\alpha$ fra i terreni si possono attribuire al terreno.
+\end{itemize}
+I risultati valgono quindi solo per i voli open: sono \openingUsed, senza contare i misti.
 
+\paragraph{Perché non il tipo di percorso della FFVL.} Il catalogo dice se un volo è stato dichiarato come distanza libera o come percorso chiuso, per esempio un triangolo, ma non sempre corrisponde alla traccia. Dei \openingFree{} voli di distanza libera solo il $\openingFreeOpen\%$ è open secondo $\rho$, e il $\openingFreeClosed\%$ è addirittura closed. Per questo la classificazione della FFVL non è congeniale agli scopi di questo report.
 
-Il codice è \texttt{src/terrain/terrain.py}, con i test in \texttt{tests/terrain/test\_terrain.py}.
+Il codice è \texttt{src/opening/opening.py}, con i test in \texttt{tests/opening/test\_opening.py}.
 
 \section{Divisione in fasi}
 \label{sec:fasi}
@@ -161,7 +217,6 @@ Un volo di parapendio alterna tre fasi (figura~\ref{fig:schema}, sopra):
 \end{itemize}
 Le fasi servono a due sezioni: nella sezione~\ref{sec:moto} si misura, per ogni terreno, quanto tempo il pilota passa in ogni fase e quanto dura ogni fase; nella sezione~\ref{sec:soli} si fa lo stesso confronto fra chi vola da solo e chi vola in gruppo.\\
 Nessuno ha segnato le fasi a mano: si ricavano dalla traccia, secondo per secondo, con tre domande, una regola fissa e un voto (figura~\ref{fig:schema}, sotto).
-Qui si dà ogni scelta con il suo perché; formule e confronti completi sono nella nota di metodo\footnote{\texttt{methods\_pdfs/phase\_labelling/phase\_labelling.pdf}, nello stesso repository del codice.}.
 
 \begin{figure}[ht]
 \centering
