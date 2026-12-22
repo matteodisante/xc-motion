@@ -17,6 +17,7 @@
 \input{numbers/terrain.tex}
 \input{numbers/opening.tex}
 \input{numbers/phases.tex}
+\input{numbers/motion.tex}
 
 \title{Effetto del terreno e dei gruppi sulla dinamica dei voli in parapendio}
 \author{Authors}
@@ -199,7 +200,7 @@ Se il volo finisce dove è iniziato $\rho = 0$, se finisce nel suo punto più lo
 \paragraph{Perché solo i voli open.} Per studiare l'effetto del terreno e del gruppo si usano solo i voli open, per due motivi:
 \begin{itemize}
 \item \textbf{Il ritorno nasconde l'effetto del terreno a tempi lunghi.} Più è lungo l'intervallo di tempo $\tau$ su cui si guarda il moto, più il terreno ha modo di farsi sentire. A $\tau$ lunghi, infatti, conta soprattutto la forma del percorso, mentre conta meno come si alternano le salite in termica e le planate lungo la strada (sezione~\ref{sec:moto}). E il terreno influisce proprio sulla forma del percorso. Interessano quindi i $\tau$ più lunghi possibile. Se però a quei $\tau$ il pilota sta tornando a casa, la distanza percorsa in linea d'aria smette di crescere, e l'esponente $\alpha$, che dice quanto in fretta cresce, crolla. Quel valore di $\alpha$ descrive il ritorno, non il moto su quel terreno. Per evitare che $\alpha$ descriva questi ritorni al decollo, si studiano solo i voli open.
-\item \textbf{Il ritorno si confonde con il terreno.} Nelle highlands i voli closed sono più degli open ($\openingHighClosed\%$ contro $\openingHighOpen\%$), nelle flatlands è il contrario ($\openingFlatClosed\%$ contro $\openingFlatOpen\%$; tabella~\ref{tab:open}). Probabilmente non è un caso: il terreno può influire anche sulla scelta di tornare o no. Qui però interessa come il terreno cambia il moto, non questa scelta, e usando tutti i voli un effetto del ritorno sembrerebbe un effetto della montagna. Con i soli voli open, invece, le differenze di $\alpha$ fra i terreni si possono attribuire al terreno.
+\item \textbf{Il ritorno si confonde con il terreno.} Nelle highlands i voli closed sono più degli open ($\openingHighClosed\%$ contro $\openingHighOpen\%$), nelle flatlands è il contrario ($\openingFlatClosed\%$ contro $\openingFlatOpen\%$; tabella~\ref{tab:open}). Probabilmente non è un caso: il terreno può influire anche sulla scelta di tornare o no. Qui però interessa come il terreno cambia il moto, non questa scelta, e usando tutti i voli un effetto del ritorno sembrerebbe un effetto della montagna. Con i soli voli open, invece, le differenze di $\alpha$ fra i terreni non vengono dal ritorno. Possono venire dal terreno, ma in parte anche dal vento (sezione~\ref{sec:moto}).
 \end{itemize}
 I risultati valgono quindi solo per i voli open: sono \openingUsed, senza contare i misti.
 
@@ -250,7 +251,7 @@ Soglie e fasi si ricavano da tutti i voli puliti, open o no: le tre fasi si rico
 
 \paragraph{Dalla traccia a otto simboli.}
 A ogni secondo $t$ si fanno tre domande, quelle di Vilpellet, Darmon e Benzaquen~\cite{vilpellet2026}: il pilota va dritto? sale? gira da un lato solo? Ogni risposta vale 1 (sì) o 0 (no), quindi ogni secondo riceve uno di $2^3 = 8$ simboli, scritti nell'ordine (dritto, sale, un lato).
-Per rispondere con un calcolo servono una finestra di tempo, la virata e una soglia\footnote{Serve una posizione a ogni secondo: i secondi mancanti si mettono sulla retta fra i due fix vicini (appendice~\ref{app:fasi}). Si fa solo per le fasi; i dati puliti restano come sono (regola~\ref{r:buchi}).}:
+Per rispondere con un calcolo servono una finestra di tempo, la virata e una soglia\footnote{Serve una posizione a ogni secondo: i secondi mancanti si mettono sulla retta fra i due fix vicini (appendice~\ref{app:fasi}). Si fa solo per le fasi e per l'MSD (sezione~\ref{sec:moto}); i dati puliti restano come sono (regola~\ref{r:buchi}).}:
 \begin{itemize}
 \item \textbf{Finestra} $W_t = [t-\phasesHalf,\, t+\phasesHalf)$: i \phasesWindow~secondi attorno a $t$. Serve perché da un solo istante non si vede se il pilota va dritto, sale o gira in tondo: per rispondere alle domande al secondo $t$ si guarda quindi il pezzo di traccia dentro $W_t$. La finestra è lunga circa quanto un giro completo, che dura in mediana \phasesFoundCircle~s (appendice~\ref{app:fasi}): una più corta confonderebbe chi gira in tondo con chi fa una sola curva, una più lunga mescolerebbe più spesso due fasi.
 \item \textbf{Virata} $\theta(t)$: di quanto cambia in un secondo la direzione del pilota, in rad/s. Si confronta la direzione dei \phasesTurnStep~s dopo $t$ con quella dei \phasesTurnStep~s prima. Se $\varphi(t_1, t_2)$ è la direzione dello spostamento orizzontale fra gli istanti $t_1$ e $t_2$, e $\Delta = \phasesTurnStep$~s,
@@ -339,6 +340,73 @@ Il codice è in \texttt{src/phases/}, con i test in \texttt{tests/phases/test\_p
 
 \section{Moto e terreno}
 \label{sec:moto}
+Per ogni terreno si misura quanto lontano arriva un pilota in un tempo $\tau$ e quanto durano le sue fasi. Si usano solo i voli open non misti: sono \openingUsed.
+
+\paragraph{MSD.}
+L'MSD (\emph{mean squared displacement}) di un volo è la media del quadrato della distanza orizzontale fra due istanti separati da $\tau$:
+\[
+\mathrm{MSD}(\tau) = \big\langle\, |\mathbf{r}(t+\tau) - \mathbf{r}(t)|^2 \,\big\rangle_t ,
+\]
+dove la media è su tutti i secondi $t$ del volo per cui anche $t+\tau$ è nel volo. I $\tau$ sono \motionPerDecade{} per decade, a partire da 10~s. Un volo si usa a un certo $\tau$ solo se dura almeno $\motionSupport\tau$. Se $\tau$ supera metà del volo, quasi ogni coppia di istanti unisce la parte iniziale a quella finale, e l'MSD cresce meno solo per questo: succede in voli di ogni durata.\\
+L'MSD di un terreno è la media sui voli, con lo stesso peso per ogni volo, in versione \emph{chained}: nel passare da un $\tau$ al successivo si confrontano sempre gli stessi voli (appendice~\ref{app:chained}). I voli veloci hanno un MSD più grande, quindi contano di più nella media. La curva si ferma all'ultimo $\tau$ con almeno \motionMinFlights{} voli.
+
+\paragraph{Esponente $\alpha$.}
+Dice quanto in fretta cresce l'MSD, ed è la sua pendenza in scala log-log:
+\[
+\alpha(\tau) = \frac{d \log \mathrm{MSD}(\tau)}{d \log \tau}.
+\]
+Chi va sempre dritto a velocità costante ha $\alpha = 2$; chi cambia direzione a caso, senza memoria di quella di prima, ha $\alpha = 1$. La pendenza a $\tau$ è quella della retta che passa meglio per \motionPoints{} punti: $\tau$ e i due vicini di ogni lato, cioè $\pm\motionWindow$ decadi. Accanto agli estremi della curva i punti sono 4; ai due estremi, che hanno vicini da un lato solo, $\alpha$ non si calcola.
+
+\paragraph{La legge oltre \motionFitFrom~s.}
+Da \motionFitFrom~s all'ultimo $\tau$ in cui si calcola $\alpha$ (\motionLastFitFlat~s nelle flatlands e nelle highlands, \motionLastFitMiddle~s nelle middle lands, dove i voli sono meno e più brevi) si fitta $\alpha(\tau)$ con una costante, $\bar\alpha$: è la media dei valori. Con questa si calcola $K(\tau) = \mathrm{MSD}(\tau) / \tau^{\bar\alpha}$, e nella stessa zona si fitta $\log K(\tau)$ con una costante, $\log \bar K$. Ogni terreno è così riassunto da due numeri (figura~\ref{fig:moto}, tabella~\ref{tab:moto}):
+\[
+\mathrm{MSD}(\tau) \simeq \bar K\, \tau^{\bar\alpha} \qquad \text{per } \tau > \motionFitFrom \text{ s}.
+\]
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/motion.pdf}
+\caption{MSD, esponente $\alpha(\tau)$ e $K(\tau)$ su ogni terreno. Tratteggiate, da \motionFitFrom~s (linea punteggiata) in poi: la legge $\bar K \tau^{\bar\alpha}$ e le costanti $\bar\alpha$ e $\bar K$. In grigio, $\alpha = 1$ (moto casuale) e $\alpha = 2$ (moto dritto a velocità costante). L'unità di $K$ è diversa per ogni terreno, quindi le altezze delle tre curve a destra non si confrontano. Le fasce sono le bande \motionBandLow--\motionBandHigh\%; dove non si vedono sono più strette della linea.}
+\label{fig:moto}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\small
+\input{tables/motion.tex}
+\caption{Moto e fasi su ogni terreno; fra parentesi la banda \motionBandLow--\motionBandHigh\%. La distanza in un'ora è la radice dell'MSD dato dalla legge a $\tau = 3600$~s, $\sqrt{\bar K \tau^{\bar\alpha}}$.}
+\label{tab:moto}
+\end{table}
+
+\begin{itemize}
+\item \textbf{La legge descrive bene l'MSD}: nella zona del fit se ne scosta al più del $\motionLawError\%$. $\alpha$ è quasi costante: nella zona del fit sale piano, da \motionAlphaFirstFlat{} a \motionAlphaLastFlat{} nelle flatlands, da \motionAlphaFirstMiddle{} a \motionAlphaLastMiddle{} nelle middle lands e da \motionAlphaFirstHigh{} a \motionAlphaLastHigh{} nelle highlands, e oltre circa \motionFlatFrom~s è quasi piatto. Con un fit solo lì si trova \motionAlphaFlatFlat, \motionAlphaFlatMiddle{} e \motionAlphaFlatHigh: le differenze fra i terreni restano le stesse.
+\item \textbf{$\bar\alpha$ scende dalle flatlands alle highlands}: \motionAlphaFlat, \motionAlphaMiddle{} e \motionAlphaHigh. Nelle flatlands il moto è il più vicino a quello dritto a velocità costante, nelle highlands il più lontano.
+\item \textbf{L'ordine fra i terreni resta a parità di durata e di velocità}, ma $\bar\alpha$ cresce con tutte e due. Con i soli voli fra \motionSameFrom{} e \motionSameTo~ore si trova \motionSameFlat, \motionSameMiddle{} e \motionSameHigh. Con i soli voli fra \motionSpeedFrom{} e \motionSpeedTo~m/s (velocità al suolo, misurata su \motionSpeedStep~s) si trova \motionSpeedFlat, \motionSpeedMiddle{} e \motionSpeedHigh: la differenza fra i terreni è più piccola. La velocità al suolo comprende il vento, quindi una parte della differenza può venire dal vento e non dal terreno: qui i due effetti non si separano.
+\item \textbf{I $\bar K$ di due terreni non si confrontano fra loro}, perché la loro unità, m$^2$/s$^{\bar\alpha}$, cambia con $\bar\alpha$. Nelle highlands $\bar K$ è il più grande, eppure è lì che si va meno lontano. Si confronta invece la distanza tipica in un'ora, la radice dell'MSD dato dalla legge: \motionHourFlat~km nelle flatlands, \motionHourMiddle{} nelle middle lands e \motionHourHigh{} nelle highlands.
+\end{itemize}
+
+\paragraph{Bande di errore.}
+Si ottengono con un bootstrap sui giorni. Da tutti i giorni di volo di un terreno se ne estraggono a caso altrettanti, con ripetizione; si rifà tutto il calcolo con i voli dei giorni estratti; si ripete \motionDraws{} volte. La banda va dal \motionBandLow° al \motionBandHigh° percentile dei risultati. Si estraggono giorni interi, e non singoli voli, perché i voli dello stesso giorno condividono il meteo e non sono indipendenti. Le bande dicono quanto il risultato dipende dai giorni capitati nel campione, non quanto dipende dalle scelte del metodo.
+
+\paragraph{Durata delle fasi.}
+Per ogni fase si calcola la \emph{survival} $S(d)$, la probabilità che duri più di $d$. L'ultima fase di ogni volo è tagliata dall'atterraggio: si sa solo che sarebbe durata almeno quanto si è visto. Per usarla comunque si stima $S(d)$ con Kaplan-Meier (appendice~\ref{app:km}). La prima fase si scarta, perché non se ne vede l'inizio. La durata media è l'area sotto $S(d)$.\\
+Si conta poi quante search portano a una climb: è la percentuale di search seguite da climb invece che da transition. Si contano tutte le search di cui si vede la fine, anche se sono la prima fase del volo; quelle interrotte dall'atterraggio no.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/motion_phases.pdf}
+\caption{Sopra: quante fasi durano più di $d$, con le bande \motionBandLow--\motionBandHigh\%. Sotto: la durata media di ogni fase e la percentuale di search seguite da climb; qui le bande sono più piccole dei simboli.}
+\label{fig:durate}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{Nelle highlands le climb sono più brevi e le transition più lunghe} (figura~\ref{fig:durate}): in media una climb dura \motionClimbHigh~s contro i \motionClimbFlat{} delle flatlands, una transition \motionTransitionHigh{} contro \motionTransitionFlat. Le transition molto lunghe, oltre i 15~minuti, sono rare ovunque, un po' meno nelle highlands.
+\item \textbf{La search cambia poco}: dura in media fra \motionSearchMiddle{} e \motionSearchHigh~s, e porta a una climb poco meno di una volta su due su ogni terreno (dal \motionSuccessHigh{} al $\motionSuccessFlat\%$).
+\end{itemize}
+Durate e percentuali dipendono dalle soglie e dal voto con cui si assegnano le fasi (sezione~\ref{sec:fasi}): contano le differenze fra i terreni, non i valori assoluti.
+
+Il codice è in \texttt{src/motion/}, con i test in \texttt{tests/motion/test\_motion.py}.
+
 \section{Creste}
 \section{Gruppi}
 \section{Da soli e in gruppo in pianura}
@@ -565,6 +633,57 @@ Con il significato dato qui alle fasi, quindi, l'HMM non aggiunge niente. Se le 
 
 Il codice è in \texttt{src/phases/hmm/}.
 
+\section{L'MSD chained}
+\label{app:chained}
+\paragraph{Il problema.}
+Più $\tau$ è lungo, meno voli durano abbastanza da essere usati, e quelli che restano sono i più lunghi, che in media vanno anche più veloci. Con la media semplice, a ogni $\tau$ su tutti i voli disponibili, l'MSD cresce quindi per due motivi: perché ogni volo si allontana, e perché i voli lenti escono dalla media. Solo il primo riguarda il moto.\\
+Un esempio: due voli vanno dritti a velocità costante, uno a 10~m/s per un'ora e uno a 20~m/s per due ore, quindi $\alpha$ deve essere 2. A $\tau = 1000$~s hanno percorso 10 e 20~km: l'MSD medio è $(100 + 400)/2 = 250$~km$^2$. A 2000~s il volo lento è troppo corto per essere usato (servono almeno 4000~s) e resta l'altro, con $40^2 = 1600$~km$^2$. La media semplice passa da 250 a 1600 e dà $\alpha = \log(1600/250)/\log 2 \approx 2.7$.
+
+\paragraph{La soluzione.}
+A ogni passo da $\tau_k$ a $\tau_{k+1}$ si usano solo i voli presenti in tutti e due, cioè quelli usati a $\tau_{k+1}$, e si misura di quanto cresce il loro MSD medio. I passi si moltiplicano uno dopo l'altro, come gli anelli di una catena:
+\[
+\mathrm{MSD}(\tau_{k+1}) = \mathrm{MSD}(\tau_k) \times \frac{\text{media di } \mathrm{MSD}_i(\tau_{k+1})}{\text{media di } \mathrm{MSD}_i(\tau_k)}, \qquad \text{medie sugli stessi voli } i,
+\]
+partendo dalla media semplice al primo $\tau$. Nell'esempio il passo usa solo il volo veloce, $1600/400 = 4$, e dà $\alpha = 2$. Se nessun volo esce, le due versioni coincidono.
+
+\paragraph{Nei dati.}
+Le due versioni coincidono finché quasi tutti i voli sono presenti, fino a circa 1000~s (figura~\ref{fig:chained}). Oltre, con la media semplice $\alpha$ sale fino a \motionPlainTopLow--\motionPlainTopHigh{} secondo il terreno: più di 2, cioè più di un volo dritto a velocità costante. In versione chained resta sotto 2.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/motion_chained.pdf}
+\caption{L'esponente $\alpha(\tau)$ dall'MSD chained e da quello con la media semplice, con le bande \motionBandLow--\motionBandHigh\%. Linea punteggiata: $\alpha = 2$, moto dritto a velocità costante.}
+\label{fig:chained}
+\end{figure}
+
+\paragraph{Che cosa si assume.}
+Che i voli usciti sarebbero cresciuti, in proporzione, come quelli rimasti. È vero solo in parte, perché i voli lunghi hanno un $\alpha$ più alto, soprattutto nelle highlands: a $\tau$ lunghi la curva descrive loro. Nelle highlands la lieve risalita di $\alpha$ oltre 1000~s viene in buona parte da qui: usando a ogni $\tau$ solo i voli presenti fino in fondo, $\alpha$ resta quasi costante. Nelle flatlands invece sale anche con questi soli voli.
+
+\section{La durata delle fasi con Kaplan-Meier}
+\label{app:km}
+\paragraph{Il problema.}
+L'ultima fase di ogni volo è tagliata dall'atterraggio. Se la si scarta (stima ingenua) si perdono soprattutto fasi lunghe, perché una fase lunga ha più probabilità di essere tagliata. Se la si conta come finita, la si fa durare meno del vero. In tutti e due i casi le durate tendono a risultare troppo brevi.
+
+\paragraph{La soluzione.}
+Lo stimatore di Kaplan-Meier~\cite{kaplan1958} usa una fase tagliata finché la si vede, e poi la toglie dal conto. Per ogni durata $d'$ si contano le fasi viste per almeno $d'$ secondi, $n(d')$, e quante di queste finiscono proprio a $d'$, $e(d')$, senza contare quelle tagliate. La probabilità di superare $d$ è il prodotto delle probabilità di superare ogni secondo fino a $d$:
+\[
+S(d) = \prod_{d' \le d} \left( 1 - \frac{e(d')}{n(d')} \right).
+\]
+Un esempio con quattro fasi: tre finiscono a 10, 20 e 40~s, una è tagliata a 30~s. Due su quattro durano più di 20~s, quindi $S(20)$ deve essere $1/2$. Kaplan-Meier dà $\frac34 \times \frac23 = \frac12$. Scartando la fase tagliata ne resta una su tre: $1/3$.
+
+\paragraph{Nei dati.}
+Conta soprattutto per la search, perché l'$\motionEndsInSearch\%$ dei voli finisce in search. Nelle \motionKmTerrain{} la durata media passa da \motionKmNaive{} a \motionKmMean~s (figura~\ref{fig:km}). Per climb non cambia niente, perché quasi nessun volo finisce in climb.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.58\textwidth]{fig/motion_km.pdf}
+\caption{Survival della search nelle \motionKmTerrain: con Kaplan-Meier (banda \motionBandLow--\motionBandHigh\%) e con la stima ingenua, che scarta le fasi tagliate.}
+\label{fig:km}
+\end{figure}
+
+\paragraph{Che cosa si assume.}
+Che una fase tagliata a $d$ secondi sarebbe continuata come le altre arrivate a $d$. Per la search è un'approssimazione: prima di atterrare il pilota gira di qua e di là per avvicinarsi al campo, e la regola lo chiama search anche se non cerca una termica. Queste manovre allungano la search, quindi la durata media di Kaplan-Meier è probabilmente un po' alta, e quella ingenua un po' bassa.
+
 \begin{thebibliography}{9}
 \bibitem{hernandez2026}
 C.~Hernández-Aguayo, M.~Cristelli e M.~Benzaquen,
@@ -583,6 +702,11 @@ J.~Vilpellet, A.~Darmon e M.~Benzaquen,
 
 \bibitem{codice2025}
 J.~Vilpellet, \texttt{package\_python\_econophysix}, codice non pubblicato (2025).
+\bibitem{kaplan1958}
+E.~L.~Kaplan e P.~Meier,
+\emph{Nonparametric estimation from incomplete observations},
+Journal of the American Statistical Association \textbf{53}, 457--481 (1958).
+
 \end{thebibliography}
 
 \end{document}

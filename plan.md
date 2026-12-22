@@ -8,7 +8,7 @@ How paraglider motion changes with terrain, and alone vs in a group. One pipelin
 4. **Open flights** (done). Terrain and groups are studied only on the flights that land far from the takeoff (rho > 0.8).
 5. **Phases** (done). Transition, search, climb: Vilpellet's three questions every second, a fixed rule, a vote.
    Method in `methods_pdfs/phase_labelling/`.
-6. **Motion per terrain.** MSD, alpha(tau), K(tau), and how long each phase lasts.
+6. **Motion per terrain** (done). MSD, alpha and K above 500 s, how long each phase lasts, how often a search finds a climb.
 7. **Ridges.** Alpha is lowest in high mountains: do routes follow the crests? Alps and Pyrenees.
 8. **Groups.** Grouping rule as in November, simplified: no glide-heading condition, time lag 30 min, no null model.
 9. **Alone vs group, lowlands.** Alone = nobody within 10 km for the whole flight. Same quantities as in step 6.

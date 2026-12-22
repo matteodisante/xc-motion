@@ -33,6 +33,8 @@ Run them in this order. Each one reads what the previous ones wrote.
 | | 2. a rule and a vote cut each flight into transition, search, climb | `src.phases.label` |
 | | check: phases with other votes, and against Vilpellet | `src.phases.compare` |
 | | check: a hidden Markov model gives the same phases | `src.phases.hmm.check` |
+| motion | MSD, its exponent alpha and the law K tau^alpha, on each terrain | `src.motion.msd` |
+| | how long each phase lasts, and how often a search finds a climb | `src.motion.survival` |
 
 To run one, for example `src.phases.label`, with at most 8 GB of memory:
 

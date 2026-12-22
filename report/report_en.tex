@@ -18,6 +18,7 @@
 \input{numbers/terrain.tex}
 \input{numbers/opening.tex}
 \input{numbers/phases.tex}
+\input{numbers/motion.tex}
 
 \title{The effect of terrain and groups on the dynamics of paraglider flights}
 \author{Authors}
@@ -200,7 +201,7 @@ If the flight ends where it started $\rho = 0$, if it ends at its farthest point
 \paragraph{Why only open flights.} To study the effect of terrain and of the group only the open flights are used, for two reasons:
 \begin{itemize}
 \item \textbf{Coming back hides the effect of terrain at long times.} The longer the time interval $\tau$ over which the motion is observed, the more the terrain can make itself felt. At long $\tau$, in fact, what matters most is the shape of the route, while how climbs in thermals and glides alternate along the way matters less (section~\ref{sec:moto}). And the shape of the route is precisely what the terrain influences. The longest possible $\tau$ are therefore the interesting ones. But if at those $\tau$ the pilot is on the way home, the straight-line distance covered stops growing, and the exponent $\alpha$, which says how fast it grows, collapses. That value of $\alpha$ describes the way home, not the motion over that terrain. To keep $\alpha$ from describing these returns to the take-off, only the open flights are studied.
-\item \textbf{Coming back gets mistaken for terrain.} In the highlands closed flights outnumber open ones ($\openingHighClosed\%$ against $\openingHighOpen\%$), in the flatlands it is the opposite ($\openingFlatClosed\%$ against $\openingFlatOpen\%$; table~\ref{tab:open}). This is probably not due to chance: the terrain may also influence the choice of coming back or not. What matters here, though, is how the terrain changes the motion, not this choice, and with all the flights together an effect of coming back would look like an effect of the mountains. With open flights only, instead, the differences in $\alpha$ between terrains can be attributed to the terrain.
+\item \textbf{Coming back gets mistaken for terrain.} In the highlands closed flights outnumber open ones ($\openingHighClosed\%$ against $\openingHighOpen\%$), in the flatlands it is the opposite ($\openingFlatClosed\%$ against $\openingFlatOpen\%$; table~\ref{tab:open}). This is probably not due to chance: the terrain may also influence the choice of coming back or not. What matters here, though, is how the terrain changes the motion, not this choice, and with all the flights together an effect of coming back would look like an effect of the mountains. With open flights only, instead, the differences in $\alpha$ between terrains do not come from the return. They may come from the terrain, but in part also from the wind (section~\ref{sec:moto}).
 \end{itemize}
 The results therefore hold only for open flights: there are \openingUsed{} of them, not counting the mixed ones.
 
@@ -251,7 +252,7 @@ Thresholds and phases are obtained from all the clean flights, open or not: the 
 
 \paragraph{From the track to eight symbols.}
 At every second $t$ three questions are asked, those of Vilpellet, Darmon and Benzaquen~\cite{vilpellet2026}: is the pilot flying straight? rising? turning one way only? Each answer is 1 (yes) or 0 (no), so every second receives one of $2^3 = 8$ symbols, written in the order (straight, rising, one way).
-To answer with a calculation, a time window, the turn rate and a threshold are needed\footnote{A position is needed at every second: the missing seconds are placed on the straight line between the two neighbouring fixes (appendix~\ref{app:fasi}). This is done only for the phases; the cleaned data stay as they are (rule~\ref{r:buchi}).}:
+To answer with a calculation, a time window, the turn rate and a threshold are needed\footnote{A position is needed at every second: the missing seconds are placed on the straight line between the two neighbouring fixes (appendix~\ref{app:fasi}). This is done only for the phases and for the MSD (section~\ref{sec:moto}); the cleaned data stay as they are (rule~\ref{r:buchi}).}:
 \begin{itemize}
 \item \textbf{Window} $W_t = [t-\phasesHalf,\, t+\phasesHalf)$: the \phasesWindow~seconds around $t$. It is needed because a single instant does not show whether the pilot is flying straight, rising or circling: to answer the questions at second $t$, the piece of track inside $W_t$ is therefore looked at. The window is about as long as a full circle, which takes a median of \phasesFoundCircle~s (appendix~\ref{app:fasi}): a shorter one would confuse circling with a single bend, a longer one would more often mix two phases.
 \item \textbf{Turn rate} $\theta(t)$: how much the pilot's direction changes in one second, in rad/s. The direction over the \phasesTurnStep~s after $t$ is compared with that over the \phasesTurnStep~s before. If $\varphi(t_1, t_2)$ is the direction of the horizontal displacement between the instants $t_1$ and $t_2$, and $\Delta = \phasesTurnStep$~s,
@@ -340,6 +341,73 @@ The code is in \texttt{src/phases/}, with the tests in \texttt{tests/phases/test
 
 \section{Motion and terrain}
 \label{sec:moto}
+For each terrain, this section measures how far a pilot gets in a time $\tau$ and how long the phases last. Only the open flights that are not mixed are used: there are \openingUsed{} of them.
+
+\paragraph{MSD.}
+The MSD (mean squared displacement) of a flight is the mean of the squared horizontal distance between two times $\tau$ apart:
+\[
+\mathrm{MSD}(\tau) = \big\langle\, |\mathbf{r}(t+\tau) - \mathbf{r}(t)|^2 \,\big\rangle_t ,
+\]
+where the mean is over all the seconds $t$ of the flight for which $t+\tau$ is in the flight too. The values of $\tau$ are \motionPerDecade{} per decade, starting from 10~s. A flight is used at a given $\tau$ only if it lasts at least $\motionSupport\tau$. When $\tau$ is longer than half of the flight, almost every pair of times joins its first part to its last one, and the MSD grows less for this reason alone: it happens in flights of any duration.\\
+The MSD of a terrain is the mean over the flights, with the same weight for every flight, in its \emph{chained} version: going from one $\tau$ to the next, the same flights are always compared (appendix~\ref{app:chained}). Fast flights have a larger MSD, so they count more in the mean. The curve stops at the last $\tau$ with at least \motionMinFlights{} flights.
+
+\paragraph{Exponent $\alpha$.}
+It says how fast the MSD grows, and it is its slope on a log-log scale:
+\[
+\alpha(\tau) = \frac{d \log \mathrm{MSD}(\tau)}{d \log \tau}.
+\]
+A pilot who always flies straight at constant speed has $\alpha = 2$; one who changes direction at random, with no memory of the previous one, has $\alpha = 1$. The slope at $\tau$ is that of the line that best fits \motionPoints{} points: $\tau$ and its two neighbours on each side, that is $\pm\motionWindow$ decades. Next to the ends of the curve the points are 4; at the two ends, which have neighbours on one side only, $\alpha$ is not computed.
+
+\paragraph{The law beyond \motionFitFrom~s.}
+From \motionFitFrom~s to the last $\tau$ at which $\alpha$ is computed (\motionLastFitFlat~s in the flatlands and in the highlands, \motionLastFitMiddle~s in the middle lands, where flights are fewer and shorter), $\alpha(\tau)$ is fitted with a constant, $\bar\alpha$: the mean of its values. This gives $K(\tau) = \mathrm{MSD}(\tau) / \tau^{\bar\alpha}$, and in the same zone $\log K(\tau)$ is fitted with a constant, $\log \bar K$. Each terrain is thus summed up by two numbers (figure~\ref{fig:moto}, table~\ref{tab:moto}):
+\[
+\mathrm{MSD}(\tau) \simeq \bar K\, \tau^{\bar\alpha} \qquad \text{for } \tau > \motionFitFrom \text{ s}.
+\]
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/motion_en.pdf}
+\caption{MSD, exponent $\alpha(\tau)$ and $K(\tau)$ on each terrain. Dashed, from \motionFitFrom~s (dotted line) on: the law $\bar K \tau^{\bar\alpha}$ and the constants $\bar\alpha$ and $\bar K$. In grey, $\alpha = 1$ (random motion) and $\alpha = 2$ (straight motion at constant speed). The unit of $K$ is different on each terrain, so the heights of the three curves on the right cannot be compared. The shaded areas are the \motionBandLow--\motionBandHigh\% bands; where they cannot be seen they are narrower than the line.}
+\label{fig:moto}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\small
+\input{tables/motion_en.tex}
+\caption{Motion and phases on each terrain; in brackets the \motionBandLow--\motionBandHigh\% band. The distance in one hour is the square root of the MSD given by the law at $\tau = 3600$~s, $\sqrt{\bar K \tau^{\bar\alpha}}$.}
+\label{tab:moto}
+\end{table}
+
+\begin{itemize}
+\item \textbf{The law describes the MSD well}: in the zone of the fit it is off by at most $\motionLawError\%$. $\alpha$ is almost constant: in the zone of the fit it rises slowly, from \motionAlphaFirstFlat{} to \motionAlphaLastFlat{} in the flatlands, from \motionAlphaFirstMiddle{} to \motionAlphaLastMiddle{} in the middle lands and from \motionAlphaFirstHigh{} to \motionAlphaLastHigh{} in the highlands, and beyond about \motionFlatFrom~s it is almost flat. A fit only there gives \motionAlphaFlatFlat, \motionAlphaFlatMiddle{} and \motionAlphaFlatHigh: the differences between terrains stay the same.
+\item \textbf{$\bar\alpha$ decreases from the flatlands to the highlands}: \motionAlphaFlat, \motionAlphaMiddle{} and \motionAlphaHigh. The motion is closest to a straight one at constant speed in the flatlands, and furthest from it in the highlands.
+\item \textbf{The order of the terrains stays the same at equal duration and at equal speed}, but $\bar\alpha$ grows with both. With only the flights between \motionSameFrom{} and \motionSameTo~hours the values are \motionSameFlat, \motionSameMiddle{} and \motionSameHigh. With only the flights between \motionSpeedFrom{} and \motionSpeedTo~m/s (ground speed, measured over \motionSpeedStep~s) they are \motionSpeedFlat, \motionSpeedMiddle{} and \motionSpeedHigh: the difference between terrains is smaller. Ground speed includes the wind, so part of the difference may come from the wind and not from the terrain: the two effects are not separated here.
+\item \textbf{The $\bar K$ of two terrains cannot be compared}, because their unit, m$^2$/s$^{\bar\alpha}$, changes with $\bar\alpha$. $\bar K$ is largest in the highlands, yet that is where pilots get the least far. What can be compared is the typical distance in one hour, the square root of the MSD given by the law: \motionHourFlat~km in the flatlands, \motionHourMiddle{} in the middle lands and \motionHourHigh{} in the highlands.
+\end{itemize}
+
+\paragraph{Error bands.}
+They come from a bootstrap over the days. From all the flying days of a terrain, the same number of days is drawn at random, with repetition; the whole computation is redone with the flights of the drawn days; this is repeated \motionDraws{} times. The band goes from the \motionBandLow th to the \motionBandHigh th percentile of the results. Whole days are drawn, and not single flights, because the flights of one day share the weather and are not independent. The bands say how much the result depends on the days that happen to be in the sample, not how much it depends on the choices of the method.
+
+\paragraph{Duration of the phases.}
+For each phase the survival $S(d)$ is computed, the probability that it lasts longer than $d$. The last phase of each flight is cut by the landing: all that is known is that it would have lasted at least as long as what was seen. To use it all the same, $S(d)$ is estimated with Kaplan-Meier (appendix~\ref{app:km}). The first phase is left out, because its beginning is not seen. The mean duration is the area under $S(d)$.\\
+Then the searches that lead to a climb are counted: the result is the percentage of searches followed by a climb rather than by a transition. All the searches whose end is seen are counted, even when they are the first phase of the flight; those interrupted by the landing are not.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/motion_phases_en.pdf}
+\caption{Top: how many phases last longer than $d$, with the \motionBandLow--\motionBandHigh\% bands. Bottom: the mean duration of each phase and the percentage of searches followed by a climb; here the bands are smaller than the symbols.}
+\label{fig:durate}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{In the highlands the climbs are shorter and the transitions longer} (figure~\ref{fig:durate}): on average a climb lasts \motionClimbHigh~s against \motionClimbFlat{} in the flatlands, a transition \motionTransitionHigh{} against \motionTransitionFlat. Very long transitions, over 15~minutes, are rare everywhere, a little less so in the highlands.
+\item \textbf{The search changes little}: it lasts between \motionSearchMiddle{} and \motionSearchHigh~s on average, and leads to a climb a little less than once in two on every terrain (from \motionSuccessHigh{} to $\motionSuccessFlat\%$).
+\end{itemize}
+Durations and percentages depend on the thresholds and on the vote used to assign the phases (section~\ref{sec:fasi}): what matters are the differences between terrains, not the absolute values.
+
+The code is in \texttt{src/motion/}, with the tests in \texttt{tests/motion/test\_motion.py}.
+
 \section{Ridges}
 \section{Groups}
 \section{Alone and in groups over the plains}
@@ -566,6 +634,57 @@ With the meaning given here to the phases, then, the HMM adds nothing. It cannot
 
 The code is in \texttt{src/phases/hmm/}.
 
+\section{The chained MSD}
+\label{app:chained}
+\paragraph{The problem.}
+The longer $\tau$ is, the fewer flights last long enough to be used, and those that remain are the longest ones, which on average are also faster. With the plain mean, taken at each $\tau$ over all the available flights, the MSD therefore grows for two reasons: because each flight moves away, and because the slow flights leave the mean. Only the first one is about the motion.\\
+An example: two flights go straight at constant speed, one at 10~m/s for one hour and one at 20~m/s for two hours, so $\alpha$ must be 2. At $\tau = 1000$~s they have covered 10 and 20~km: the mean MSD is $(100 + 400)/2 = 250$~km$^2$. At 2000~s the slow flight is too short to be used (it takes at least 4000~s) and the other one remains, with $40^2 = 1600$~km$^2$. The plain mean goes from 250 to 1600 and gives $\alpha = \log(1600/250)/\log 2 \approx 2.7$.
+
+\paragraph{The solution.}
+At each step from $\tau_k$ to $\tau_{k+1}$ only the flights present at both are used, that is those used at $\tau_{k+1}$, and the growth of their mean MSD is measured. The steps are multiplied one after the other, like the links of a chain:
+\[
+\mathrm{MSD}(\tau_{k+1}) = \mathrm{MSD}(\tau_k) \times \frac{\text{mean of } \mathrm{MSD}_i(\tau_{k+1})}{\text{mean of } \mathrm{MSD}_i(\tau_k)}, \qquad \text{means over the same flights } i,
+\]
+starting from the plain mean at the first $\tau$. In the example the step uses only the fast flight, $1600/400 = 4$, and gives $\alpha = 2$. If no flight leaves, the two versions are the same.
+
+\paragraph{In the data.}
+The two versions agree as long as almost all the flights are present, up to about 1000~s (figure~\ref{fig:chained}). Beyond that, with the plain mean $\alpha$ rises to \motionPlainTopLow--\motionPlainTopHigh{} depending on the terrain: more than 2, that is more than a straight flight at constant speed. In the chained version it stays below 2.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{fig/motion_chained_en.pdf}
+\caption{The exponent $\alpha(\tau)$ from the chained MSD and from the one with the plain mean, with the \motionBandLow--\motionBandHigh\% bands. Dotted line: $\alpha = 2$, straight motion at constant speed.}
+\label{fig:chained}
+\end{figure}
+
+\paragraph{What is assumed.}
+That the flights that left would have grown, in proportion, like those that remain. This is only partly true, because long flights have a higher $\alpha$, especially in the highlands: at long $\tau$ the curve describes them. In the highlands the slight rise of $\alpha$ beyond 1000~s comes largely from this: using at every $\tau$ only the flights present to the very end, $\alpha$ stays almost constant. In the flatlands, instead, it rises with these flights alone too.
+
+\section{The duration of the phases with Kaplan-Meier}
+\label{app:km}
+\paragraph{The problem.}
+The last phase of each flight is cut by the landing. Leaving it out (naive estimate) loses mostly long phases, because a long phase is more likely to be cut. Counting it as finished makes it last less than it really would. In both cases the durations tend to come out too short.
+
+\paragraph{The solution.}
+The Kaplan-Meier estimator~\cite{kaplan1958} uses a cut phase for as long as it is seen, and then takes it out of the count. For each duration $d'$, count the phases seen for at least $d'$ seconds, $n(d')$, and how many of these end exactly at $d'$, $e(d')$, without counting the cut ones. The probability of lasting longer than $d$ is the product of the probabilities of getting past each second up to $d$:
+\[
+S(d) = \prod_{d' \le d} \left( 1 - \frac{e(d')}{n(d')} \right).
+\]
+An example with four phases: three end at 10, 20 and 40~s, one is cut at 30~s. Two out of four last longer than 20~s, so $S(20)$ must be $1/2$. Kaplan-Meier gives $\frac34 \times \frac23 = \frac12$. Leaving out the cut phase, one out of three remains: $1/3$.
+
+\paragraph{In the data.}
+It matters mostly for the search, because $\motionEndsInSearch\%$ of the flights end in a search. In the \motionKmTerrain{} the mean duration goes from \motionKmNaive{} to \motionKmMean~s (figure~\ref{fig:km}). For the climb nothing changes, because almost no flight ends in a climb.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.58\textwidth]{fig/motion_km_en.pdf}
+\caption{Survival of the search in the \motionKmTerrain: with Kaplan-Meier (\motionBandLow--\motionBandHigh\% band) and with the naive estimate, which leaves out the cut phases.}
+\label{fig:km}
+\end{figure}
+
+\paragraph{What is assumed.}
+That a phase cut at $d$ seconds would have continued like the others that reached $d$. For the search this is an approximation: before landing the pilot turns this way and that to approach the field, and the rule calls it search even though the pilot is not looking for a thermal. These manoeuvres make the search longer, so the Kaplan-Meier mean duration is probably a little high, and the naive one a little low.
+
 \begin{thebibliography}{9}
 \bibitem{hernandez2026}
 C.~Hernández-Aguayo, M.~Cristelli and M.~Benzaquen,
@@ -584,6 +703,11 @@ J.~Vilpellet, A.~Darmon and M.~Benzaquen,
 
 \bibitem{codice2025}
 J.~Vilpellet, \texttt{package\_python\_econophysix}, unpublished code (2025).
+\bibitem{kaplan1958}
+E.~L.~Kaplan and P.~Meier,
+\emph{Nonparametric estimation from incomplete observations},
+Journal of the American Statistical Association \textbf{53}, 457--481 (1958).
+
 \end{thebibliography}
 
 \end{document}
