@@ -5,8 +5,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.phases import compare, label, thresholds, train, variables
-from src.phases.hmm import best_path, expected_counts, new_model
+from src.phases import compare, label, thresholds, variables
+from src.phases.hmm import check
+from src.phases.hmm.model import best_path, expected_counts, new_model
 
 
 def track(turns, climb, speed=10.0):
@@ -58,7 +59,7 @@ def test_flight_symbols_seconds_and_gaps():
 
 
 def test_flights_too_short_write_no_file(tmp_path, monkeypatch):
-    """A file of fixes with no flight long enough leaves no file of symbols, which would stop the training."""
+    """A file of fixes with no flight long enough leaves no file of symbols, which would stop the next step."""
     (tmp_path / "symbols").mkdir()
     monkeypatch.setattr(variables, "OUT", tmp_path)
     for name, seconds in (("short.parquet", 30), ("long.parquet", 100)):
@@ -105,9 +106,9 @@ def test_expected_counts_against_all_sequences(small):
 
 
 def test_first_model_is_made_of_probabilities():
-    start, move, emit = train.first_model()
+    start, move, emit = check.first_model()
     assert np.allclose([start.sum(), *move.sum(axis=1), *emit.sum(axis=1)], 1)
-    assert np.allclose(train.yes_shares(emit), train.ANSWERS)
+    assert np.allclose(check.yes_shares(emit), check.ANSWERS)
 
 
 def invented_flights(model, flights, seconds):
@@ -123,8 +124,8 @@ def invented_flights(model, flights, seconds):
     return out
 
 
-def test_training_and_labels_on_invented_flights(tmp_path, monkeypatch):
-    """The training finds a model it did not start from, and the files pass from one step to the next."""
+def test_training_on_invented_flights(tmp_path):
+    """The training finds a model it did not start from."""
     true = (np.array([0.2, 0.5, 0.3]), np.array([[0.98, 0.015, 0.005], [0.03, 0.95, 0.02], [0.002, 0.018, 0.98]]),
             np.array([[0.01, 0.04, 0.1, 0.8, 0.01, 0.01, 0.01, 0.02], [0.3, 0.2, 0.35, 0.05, 0.02, 0.02, 0.04, 0.02],
                       [0.03, 0.01, 0.01, 0.01, 0.7, 0.08, 0.12, 0.04]]))
@@ -137,23 +138,34 @@ def test_training_and_labels_on_invented_flights(tmp_path, monkeypatch):
         def map(self, function, jobs, chunksize):
             return [function(job) for job in jobs]
 
-    (start, move, emit), history, n, seconds = train.train([tmp_path / "part-00000.parquet"], OneProcess())
+    (start, move, emit), history, n, seconds = check.train([tmp_path / "part-00000.parquet"], OneProcess())
     assert (n, seconds) == (20, 40000)
     assert np.all(np.diff(history) > -1e-12)  # the log-likelihood never goes down
     assert np.abs(move - true[1]).max() < 0.01 and np.abs(emit - true[2]).max() < 0.03
-
-    rows = label.phases_of_part((tmp_path / "part-00000.parquet", (start, move, emit)))
-    for i, (_, symbols) in enumerate(flights):
-        f = rows[rows["flight_id"] == i]
-        assert f["t_start"].iloc[0] == 18 and f["t_end"].iloc[-1] == 2017
-        assert np.array_equal(f["t_start"].to_numpy()[1:], f["t_end"].to_numpy()[:-1] + 1)
-        assert np.all(f["phase"].to_numpy()[1:] != f["phase"].to_numpy()[:-1])
 
 
 def test_new_model_rows_sum_to_one():
     rng = np.random.default_rng(3)
     start, move, emit = new_model(rng.random(3), rng.random((3, 3)), rng.random((3, 8)))
     assert np.allclose([start.sum(), *move.sum(axis=1), *emit.sum(axis=1)], 1)
+
+
+def test_rule_for_the_eight_symbols():
+    """Symbols 0 to 7 are 4 * straight + 2 * rising + one_way."""
+    phases = [label.PHASES[i] for i in label.rule(np.arange(8, dtype=np.uint8))]
+    assert phases == ["search", "search", "search", "climb", "transition", "transition", "transition", "climb"]
+
+
+def test_phases_of_a_file(tmp_path):
+    """Two flights of 1000 s: their phases cover every second, follow each other and are never equal to the next."""
+    symbols = np.repeat([4, 1, 3, 0, 6], 200).astype(np.uint8)
+    pd.concat([pd.DataFrame({"flight_id": i, "t": np.arange(18, 1018), "symbol": symbols}) for i in (1, 2)]
+              ).to_parquet(tmp_path / "part.parquet", index=False)
+    rows = label.phases_of_part(tmp_path / "part.parquet")
+    for i in (1, 2):
+        f = rows[rows["flight_id"] == i]
+        assert f["phase"].tolist() == ["transition", "search", "climb", "search", "transition"]
+        assert f["t_start"].tolist() == [18, 218, 418, 618, 818] and f["t_end"].tolist() == [217, 417, 617, 817, 1017]
 
 
 def test_majority_removes_a_flicker_and_keeps_a_long_phase():
@@ -201,3 +213,10 @@ def test_phase_stats_leave_out_first_and_last_phase():
     assert stats["median_duration_s"]["search"] == 3 and np.isnan(stats["median_duration_s"]["climb"])
     # climbs of 1 and 3 s inside the flight: the median is 2
     assert compare.describe(compare.run_table(np.array([1, 0, 2, 0, 0, 0, 2, 1])))["median_duration_s"]["climb"] == 2
+
+
+def test_his_labels_are_moved_to_our_clock(monkeypatch):
+    """His seconds 0-9 are climb and 10-19 transition; with t_his = t_ours + 5, our seconds 3 to 8 are his 8 to 13."""
+    his = np.array([1, 1]), np.array([0, 2], np.int8), np.array([0, 10]), np.array([9, 19])
+    monkeypatch.setitem(compare._cache, "runs", his)
+    assert compare.his_path(1, 5, 3, 6).tolist() == [0, 0, 2, 2, 2, 2]

@@ -1,4 +1,4 @@
-"""Step 1 of the phases: what the model sees. Every second of a flight becomes one symbol from 0 to 7.
+"""Step 1 of the phases: three questions. Every second of a flight becomes one symbol from 0 to 7.
 
 The symbol packs the three yes/no variables of Vilpellet (arXiv:2601.01293, sec. VIII.2), each one an answer about
 the 30 s around that second:
@@ -8,7 +8,7 @@ the 30 s around that second:
 
 Input: the study flights of src/clean/clean.py. They are logged at 1 Hz with a few missing seconds (gaps up to
 10 s); on_every_second() fills them with a straight line, only here: the cleaned data stay as they are.
-The first and last 18 s of a flight have no complete window, so they have no symbol (and no phase).
+The first and last 18 s of a flight get no symbol (and no phase): half a window, and 3 s for the turn.
 
 Output: /Volumes/SSD_DATA/xc-motion/phases/symbols/part-NNNNN.parquet with flight_id, t, symbol, one row per second,
 the seconds of a flight in order and its rows together.
@@ -33,10 +33,12 @@ WINDOW = 30
 """s, even; it must hold a full circle in a thermal, and half of them take less than 27 s (src/phases/thresholds.py)"""
 TURN_MAX = 0.21
 """rad/s, below it the pilot goes straight; found by src/phases/thresholds.py, the same as Vilpellet's"""
-SHARE = 0.9
-'''"almost always": the share of the window that must agree'''
+STRAIGHT_SHARE = 0.9
+"""straight: the share of the window with a weak turn, 27 s of 30"""
 STRONGEST = 15
 """one_way looks only at the strongest turns of the window, half of them"""
+ONE_WAY_SHARE = 0.9
+"""one_way: the share of the strongest turns that go to the same side, 14 of 15"""
 
 FIRST = TURN_STEP + WINDOW // 2
 """the first second with a complete window"""
@@ -80,10 +82,10 @@ def three_variables(x, y, z):
     n = len(x) - SHORTEST
     turns = turns[:n]
 
-    straight = straight_count(turns) >= SHARE * WINDOW
+    straight = straight_count(turns) >= STRAIGHT_SHARE * WINDOW
     start = TURN_STEP
     rising = z[start + WINDOW:start + WINDOW + n] > z[start:start + n]
-    one_way = same_side_count(turns) >= SHARE * STRONGEST
+    one_way = same_side_count(turns) >= ONE_WAY_SHARE * STRONGEST
     return straight, rising, one_way
 
 

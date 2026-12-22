@@ -25,17 +25,18 @@ Run them in this order. Each one reads what the previous ones wrote.
 | step | what it does | run |
 |---|---|---|
 | clean | raw IGC files → clean fixes, in metres and seconds | `src.clean.clean` |
+| | duration of each raw file, for a table of the report | `src.clean.raw_duration` |
 | terrain | a terrain class for each flight | `src.terrain.terrain` |
 | phases | 0. what the flights say about the thresholds | `src.phases.thresholds` |
-| | 1. three binary variables, every second | `src.phases.variables` |
-| | 2. training of the hidden Markov model | `src.phases.train` |
-| | 3. each flight cut into transition, search, climb | `src.phases.label` |
-| | check: labels with other votes, and against Vilpellet | `src.phases.compare` |
+| | 1. three yes/no questions, every second | `src.phases.variables` |
+| | 2. a rule and a vote cut each flight into transition, search, climb | `src.phases.label` |
+| | check: phases with other votes, and against Vilpellet | `src.phases.compare` |
+| | check: a hidden Markov model gives the same phases | `src.phases.hmm.check` |
 
-To run one, for example `src.phases.train`, with at most 8 GB of memory:
+To run one, for example `src.phases.label`, with at most 8 GB of memory:
 
 ```
-../xc-lab/common/memguard.sh 8 uv run python -m src.phases.train
+../xc-lab/common/memguard.sh 8 uv run python -m src.phases.label
 ```
 
 ## Help

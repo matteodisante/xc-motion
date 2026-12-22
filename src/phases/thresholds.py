@@ -3,11 +3,12 @@
   TURN_MAX  the turn where the density of |turn| bends from convex to concave: below it there is the wobble of
             straight flight, above it the circles in the thermals (the rule of Vilpellet, sec. VIII.2)
   WINDOW    it must hold a full circle: the median time of a circle is the least it can be
-  SHARE     no estimate, a check: how many windows have 0, 1, 2, ... weak turns, and turns to the same side. A good
+  STRAIGHT_SHARE, ONE_WAY_SHARE
+            no estimate, a check: how many windows have 0, 1, 2, ... weak turns, and turns to the same side. A good
             threshold falls where there are few windows, so that few seconds are in the balance
 
 It changes nothing by itself: the thresholds are the constants in src/phases/variables.py. If the values found here differ,
-write them there and run this again, because the check of SHARE uses the other two.
+write them there and run this again, because the check of the shares uses the other two.
 
 Input: the study flights of src/clean/clean.py.
 Output: /Volumes/SSD_DATA/xc-motion/phases/thresholds.json with the two values and the counts behind them.
@@ -76,18 +77,18 @@ def counts_of_part(job):
     return add(counts) if counts else None
 
 
-def turn_density(counts):
+def turn_density(counts, smooth=SMOOTH):
     """Centres of the bins of |turn|, smoothed density, and its second derivative (up to a constant factor).
     The bins are reflected at 0, as the density of the turn is the same to the left and to the right."""
     density = counts[:BINS] / counts.sum() / BIN
     centres = (np.arange(BINS) + 0.5) * BIN
-    width = SMOOTH / BIN
+    width = smooth / BIN
     return centres, gaussian_filter1d(density, width), gaussian_filter1d(density, width, order=2)
 
 
-def turn_threshold(counts):
+def turn_threshold(counts, smooth=SMOOTH):
     """The first |turn| where the density goes from convex to concave."""
-    centres, _, bend = turn_density(counts)
+    centres, _, bend = turn_density(counts, smooth)
     crossings = np.flatnonzero((bend[:-1] > 0) & (bend[1:] <= 0))
     return float(centres[crossings[0]] + BIN / 2)
 
@@ -109,7 +110,7 @@ def main():
     (variables.OUT / "thresholds.json").write_text(json.dumps(found, indent=1))
     print(f"TURN_MAX: found {found['turn_max']:.3f} rad/s, in use {variables.TURN_MAX}")
     print(f"WINDOW: a circle takes {found['circle_time']} s, in use {variables.WINDOW}")
-    print("SHARE: percent of windows with 0, 1, 2, ... weak turns, then turns to the same side")
+    print("shares: percent of windows with 0, 1, 2, ... weak turns, then turns to the same side")
     print("  ", (100 * straight / straight.sum()).round(1))
     print("  ", (100 * same_side / same_side.sum()).round(1))
 

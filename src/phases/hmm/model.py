@@ -1,4 +1,4 @@
-"""The hidden Markov model, as in methods_pdfs/phase_labelling: no data are read here.
+"""The hidden Markov model (HMM): no data are read here.
 
 A model is three tables of probabilities (K phases, 8 symbols):
   start[i]    probability that a flight starts in phase i

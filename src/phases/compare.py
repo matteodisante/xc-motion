@@ -1,6 +1,6 @@
 """Check of the labels: how much do they change with the vote, and how much do they agree with Vilpellet's?
 
-Every study flight is labelled as in src/phases/label.py (best_path, then a majority vote), with a vote of 15, 30 and
+Every study flight is labelled as in src/phases/label.py (the rule, then a majority vote), with a vote of 15, 30 and
 45 s on each side. Then:
   A  votes 15 and 45 against 30, on all the flights;
   B  our three votes against Vilpellet's labels (the viewer's phase_segments.parquet), on the flights both label,
@@ -17,12 +17,13 @@ This was checked on 232 flights by matching the two sets of fixes (vertical spee
 correlation): the shift is the same to the second for 98% of the flights, and the others are those where the matching
 itself fails. A flight without ground_phase_start_s in his table is left out.
 
-Input: the symbols and model of src/phases/variables.py and train.py, clean/flights.parquet and the raw IGC files (their
+Input: the symbols of src/phases/variables.py, clean/flights.parquet and the raw IGC files (their
 first B record), and Vilpellet's flights_meta.parquet and segmentation/vilpellet/phase_segments.parquet under
 /Volumes/SSD_DATA/xc-viewer-data/paragliders/ (read only).
 Output: /Volumes/SSD_DATA/xc-motion/phases/compare.json, with
   votes, reference_vote                 the votes (s) and the one the others are compared with
   all_flights                           flights, seconds, hours: the flights with symbols
+    symbol_seconds                      seconds with each symbol, 0 to 7
     agreement["15_vs_30"], ["45_vs_30"] same (share of seconds with the same phase, pooled over all seconds),
                                         flight_median and flight_p10 (of the share of each flight),
                                         confusion_seconds (rows: vote 30, columns: the other vote; order climb, search,
@@ -50,12 +51,12 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 from src.clean.clean import OUT as CLEAN
-from src.phases.hmm import best_path
-from src.phases.label import VOTE, majority, runs
-from src.phases.train import PHASES
+from src.phases.label import PHASES, VOTE, majority, rule, runs
 from src.phases.variables import OUT, read_symbols
 
-VOTES = (15, VOTE, 45)
+HIS_VOTE = 45
+"""s on each side, about the vote of Vilpellet's code (45 s before and 44 after)"""
+VOTES = (15, VOTE, HIS_VOTE)
 """s, the votes compared; the middle one is the reference of A"""
 VIEWER = Path("/Volumes/SSD_DATA/xc-viewer-data/paragliders/derived")
 """Vilpellet's data: flights_meta.parquet and segmentation/vilpellet/phase_segments.parquet"""
@@ -171,17 +172,18 @@ def his_path(flight, lag, t0, n):
 
 # ---- one file of flights ----------------------------------------------------------------------------------------
 
-def compare_part(job):
-    """For the flights of one file of symbols, three things, each by labelling: ("A", vote) for all the flights,
+def compare_part(part):
+    """For the flights of one file of symbols, four things. The first two by labelling: ("A", vote) for all the flights,
     ("B", vote) and ("B", "vilpellet") for the flights he labels, on the seconds both label.
     runs: the run_table of the paths. confusions: one row per flight, (flight, the 9 numbers of confusion(reference,
-    path)), the reference being vote 30 in A and Vilpellet in B. lags: flight, lag, minus ground_phase_start_s."""
-    part, model = job
+    path)), the reference being vote 30 in A and Vilpellet in B. lags: flight, lag, minus ground_phase_start_s. Then the
+    seconds with each symbol."""
     his_flights = set(his_runs()[0].tolist())
-    runs_of, confusions, lags = defaultdict(list), defaultdict(list), []
+    runs_of, confusions, lags, symbol_seconds = defaultdict(list), defaultdict(list), [], np.zeros(8, int)
     for flight, t0, symbols in read_symbols(part):
-        best = best_path(symbols, *model)
-        paths = {vote: majority(best, vote).astype(np.int8) for vote in VOTES}
+        symbol_seconds += np.bincount(symbols, minlength=8)
+        before = rule(symbols)
+        paths = {vote: majority(before, vote).astype(np.int8) for vote in VOTES}
         for vote in VOTES:
             runs_of["A", vote].append(run_table(paths[vote]))
             if vote != VOTE:
@@ -202,23 +204,22 @@ def compare_part(job):
             runs_of["B", vote].append(run_table(ours))
             confusions["B", vote].append([flight, *confusion(his_labels, ours).ravel()])
     return ({key: pd.concat(tables) for key, tables in runs_of.items()}, {key: np.array(r) for key, r in confusions.items()},
-            pd.DataFrame(lags, columns=["flight", "lag", "guess"]))
+            pd.DataFrame(lags, columns=["flight", "lag", "guess"]), symbol_seconds)
 
 
 def main():
-    record = json.loads((OUT / "model.json").read_text())
-    model = tuple(np.array(record[name]) for name in ["start", "move", "emit"])
     parts = sorted((OUT / "symbols").glob("part-*.parquet"))
     with Pool(WORKERS) as pool:
-        results = pool.map(compare_part, [(part, model) for part in parts], chunksize=1)
+        results = pool.map(compare_part, parts, chunksize=1)
 
     tables, rows = defaultdict(list), defaultdict(list)
-    for part_runs, part_confusions, _ in results:
+    for part_runs, part_confusions, _, _ in results:
         for key, table in part_runs.items():
             tables[key].append(table)
         for key, r in part_confusions.items():
             rows[key].append(r)
     lags = pd.concat([r[2] for r in results])
+    symbol_seconds = sum(r[3] for r in results)
     tables = {key: pd.concat(t) for key, t in tables.items()}
     rows = {key: np.vstack(r) for key, r in rows.items()}
     del results
@@ -229,6 +230,7 @@ def main():
         "votes": list(VOTES), "reference_vote": VOTE,
         "all_flights": {
             "flights": len(rows["A", others[0]]), "seconds": seconds, "hours": seconds / 3600,
+            "symbol_seconds": symbol_seconds.tolist(),
             "agreement": {f"{v}_vs_{VOTE}": describe_agreement(rows["A", v]) for v in others},
             "labelling": {f"vote_{v}": describe(tables["A", v]) for v in VOTES}}}
 
