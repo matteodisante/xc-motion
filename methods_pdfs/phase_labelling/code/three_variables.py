@@ -5,8 +5,8 @@ def three_variables(x, y, z):
     n = len(x) - SHORTEST
     turns = turns[:n]
 
-    straight = straight_count(turns) >= SHARE * WINDOW
+    straight = straight_count(turns) >= STRAIGHT_SHARE * WINDOW
     start = TURN_STEP
     rising = z[start + WINDOW:start + WINDOW + n] > z[start:start + n]
-    one_way = same_side_count(turns) >= SHARE * STRONGEST
+    one_way = same_side_count(turns) >= ONE_WAY_SHARE * STRONGEST
     return straight, rising, one_way

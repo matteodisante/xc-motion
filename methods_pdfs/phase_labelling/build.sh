@@ -1,6 +1,6 @@
 #!/bin/bash
-# Rewrite the numbers, the shown code and the figure from src/phases, then build phase_labelling.pdf.
-# checks.tex is not rewritten: see checks.py.
+# Rewrite the tables of the comparisons, the shown code and the figure of the thresholds, then build phase_labelling.pdf.
+# The other numbers and tables are those of the report: run report/build.sh first. checks.json is not rewritten: see checks.py.
 set -e
 cd "$(dirname "$0")/../.."
 uv run python -m methods_pdfs.phase_labelling.make > /dev/null
