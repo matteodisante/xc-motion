@@ -5,8 +5,9 @@
      high mountains >= 1500. The mean uses only the cells that have an elevation; a cell has no
      class if it has no elevation itself or if less than half of its square has one;
   2. class of a fix: the class of the cell it falls in (none outside the elevation model);
-  3. class of a flight: the class of at least 80% of its fixes, else "mixed". Fixes without a class count
-     in the total.
+  3. terrain of a flight: "flatlands" if at least 95% of its fixes are in the plains, "middle lands" if they are in the
+     hills, "highlands" if they are in the mountains, low and high together; else "mixed". Fixes without a class
+     count in the total.
 
 In the IGN grids the sea and the land across the border are written as elevation 0, so 0 means missing;
 values below -20 m are errors and are missing too.
@@ -45,8 +46,10 @@ MIN_KNOWN = 0.5
 THRESHOLDS = [300, 800, 1500]
 """m, mean elevation of the square that separates plains, hills, low and high mountains"""
 CLASSES = ["none", "plains", "hills", "low mountains", "high mountains"]
-MIN_SHARE = 0.8
-"""share of the fixes of a flight in its class"""
+TERRAINS = {"flatlands": ["plains"], "middle lands": ["hills"], "highlands": ["low mountains", "high mountains"]}
+"""the terrains of the flights, each with its classes of cells"""
+MIN_SHARE = 0.95
+"""share of the fixes of a flight on its terrain"""
 
 
 def read_row_of_tiles(i):
@@ -102,10 +105,12 @@ def look_up(cells, x, y):
     return c
 
 
-def flight_class(counts):
-    """Step 3: the class of a flight from its number of fixes in each class."""
-    k = 1 + int(np.argmax(counts[1:]))
-    return CLASSES[k] if counts[k] >= MIN_SHARE * sum(counts) else "mixed"
+def flight_terrain(counts):
+    """Step 3: the terrain of a flight from its number of fixes in each class."""
+    for terrain, classes in TERRAINS.items():
+        if sum(counts[CLASSES.index(c)] for c in classes) >= MIN_SHARE * sum(counts):
+            return terrain
+    return "mixed"
 
 
 def classify_flights(path):
@@ -116,7 +121,7 @@ def classify_flights(path):
     rows = []
     for flight_id, c in fixes.groupby("flight_id")["c"]:
         counts = np.bincount(c, minlength=len(CLASSES))
-        rows.append({"flight_id": flight_id, **dict(zip(CLASSES, counts)), "terrain": flight_class(counts)})
+        rows.append({"flight_id": flight_id, **dict(zip(CLASSES, counts)), "terrain": flight_terrain(counts)})
     return rows
 
 

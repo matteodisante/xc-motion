@@ -1,6 +1,6 @@
 import numpy as np
 
-from src.terrain.terrain import X0, Y0, classify, flight_class, look_up
+from src.terrain.terrain import X0, Y0, classify, flight_terrain, look_up
 
 
 def test_classify_uses_the_thresholds():
@@ -37,7 +37,13 @@ def test_look_up_takes_the_nearest_cell_centre():
     assert list(look_up(cells, x, y)) == [1, 1, 2, 2, 4, 0, 0]
 
 
-def test_flight_class_needs_80_percent_of_all_fixes():
-    assert flight_class([0, 0, 0, 20, 80]) == "high mountains"
-    assert flight_class([0, 0, 0, 21, 79]) == "mixed"
-    assert flight_class([21, 0, 0, 0, 79]) == "mixed"
+def test_flight_terrain_needs_95_percent_of_all_fixes():
+    assert flight_terrain([0, 95, 5, 0, 0]) == "flatlands"
+    assert flight_terrain([0, 5, 95, 0, 0]) == "middle lands"
+    assert flight_terrain([0, 6, 94, 0, 0]) == "mixed"
+    assert flight_terrain([6, 94, 0, 0, 0]) == "mixed"
+
+
+def test_low_and_high_mountains_count_together():
+    assert flight_terrain([0, 0, 5, 50, 45]) == "highlands"
+    assert flight_terrain([0, 0, 6, 50, 44]) == "mixed"
