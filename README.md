@@ -26,7 +26,8 @@ Run them in this order. Each one reads what the previous ones wrote.
 |---|---|---|
 | clean | raw IGC files → clean fixes, in metres and seconds | `src.clean.clean` |
 | | duration of each raw file, for a table of the report | `src.clean.raw_duration` |
-| terrain | a terrain class for each flight | `src.terrain.terrain` |
+| terrain | the terrain of each flight: flatlands, middle lands, highlands or mixed | `src.terrain.terrain` |
+| opening | open flights, that land far from the takeoff, and closed ones, that come back | `src.opening.opening` |
 | phases | 0. what the flights say about the thresholds | `src.phases.thresholds` |
 | | 1. three yes/no questions, every second | `src.phases.variables` |
 | | 2. a rule and a vote cut each flight into transition, search, climb | `src.phases.label` |
