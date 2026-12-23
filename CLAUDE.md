@@ -6,7 +6,7 @@ the next session: Fatto / Trovato / Non va / Prossimo).
 
 - Simplicity first: the fewest steps, the plainest code (loops are fine), and still fast enough to run.
 - Code is written here; nothing is copied from xc-lab or xc-dynamics.
-- The report is in Italian, at most 20 pages with everything included. Everything else (code, README, plan) is in English.
+- The report is in Italian, at most 20 pages of body; the appendices do not count. Everything else (code, README, plan) is in English.
 - `report/report_en.tex` is the English translation of `report/report_it.tex`. Matteo edits only the Italian one; every change to it
   is carried into the English one in the same change, as a faithful, natural translation (not word for word). Figures and
   tables with words in them are written by their script in both languages (`_en` suffix).
