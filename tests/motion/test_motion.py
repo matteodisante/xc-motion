@@ -50,6 +50,7 @@ def test_law_finds_alpha_and_k():
     assert np.isnan(found["alpha"][[0, -1]]).all()
     np.testing.assert_allclose(found["alpha"][1:-1], 1.8)
     assert (found["alpha_bar"], found["k_bar"]) == pytest.approx((1.8, 90))
+    np.testing.assert_allclose(found["error"], 0, atol=1e-9)
 
 
 def test_survival_uses_the_phases_cut_by_the_landing():

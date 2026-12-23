@@ -367,7 +367,7 @@ From \motionFitFrom~s to the last $\tau$ at which $\alpha$ is computed (\motionL
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{fig/motion_en.pdf}
-\caption{MSD, exponent $\alpha(\tau)$ and $K(\tau)$ on each terrain. Dashed, from \motionFitFrom~s (dotted line) on: the law $\bar K \tau^{\bar\alpha}$ and the constants $\bar\alpha$ and $\bar K$. In grey, $\alpha = 1$ (random motion) and $\alpha = 2$ (straight motion at constant speed). The unit of $K$ is different on each terrain, so the heights of the three curves on the right cannot be compared. The shaded areas are the \motionBandLow--\motionBandHigh\% bands; where they cannot be seen they are narrower than the line.}
+\caption{MSD, exponent $\alpha(\tau)$ and $K(\tau)$ on each terrain. Dashed, from \motionFitFrom~s (dotted line) on: the law $\bar K \tau^{\bar\alpha}$ and the constants $\bar\alpha$ and $\bar K$. In grey, $\alpha = 1$ (random motion) and $\alpha = 2$ (straight motion at constant speed). The unit of $K$ is different on each terrain, so the heights of the three curves of $K$ cannot be compared. Bottom right, the relative error $(\bar K \tau^{\bar\alpha} - \mathrm{MSD})/\mathrm{MSD}$ from \motionFitFrom~s on; the last point of each curve is outside the fit. The shaded areas are the \motionBandLow--\motionBandHigh\% bands; where they cannot be seen they are narrower than the line.}
 \label{fig:moto}
 \end{figure}
 
@@ -380,10 +380,10 @@ From \motionFitFrom~s to the last $\tau$ at which $\alpha$ is computed (\motionL
 \end{table}
 
 \begin{itemize}
-\item \textbf{The law describes the MSD well}: in the zone of the fit it is off by at most $\motionLawError\%$. $\alpha$ is almost constant: in the zone of the fit it rises slowly, from \motionAlphaFirstFlat{} to \motionAlphaLastFlat{} in the flatlands, from \motionAlphaFirstMiddle{} to \motionAlphaLastMiddle{} in the middle lands and from \motionAlphaFirstHigh{} to \motionAlphaLastHigh{} in the highlands, and beyond about \motionFlatFrom~s it is almost flat. A fit only there gives \motionAlphaFlatFlat, \motionAlphaFlatMiddle{} and \motionAlphaFlatHigh: the differences between terrains stay the same.
+\item \textbf{The law describes the MSD well}: in the zone of the fit it is off by at most $\motionLawError\%$ (figure~\ref{fig:moto}, bottom right). The relative error is not random: on every terrain it is negative at the ends of the zone and positive in the middle, because $\alpha$ is only almost constant. It rises slowly, from \motionAlphaFirstFlat{} to \motionAlphaLastFlat{} in the flatlands, from \motionAlphaFirstMiddle{} to \motionAlphaLastMiddle{} in the middle lands and from \motionAlphaFirstHigh{} to \motionAlphaLastHigh{} in the highlands, and beyond about \motionFlatFrom~s it is almost flat. A fit only there gives \motionAlphaFlatFlat, \motionAlphaFlatMiddle{} and \motionAlphaFlatHigh: the differences between terrains stay the same.
 \item \textbf{$\bar\alpha$ decreases from the flatlands to the highlands}: \motionAlphaFlat, \motionAlphaMiddle{} and \motionAlphaHigh. The motion is closest to a straight one at constant speed in the flatlands, and furthest from it in the highlands.
 \item \textbf{The order of the terrains stays the same at equal duration and at equal speed}, but $\bar\alpha$ grows with both. With only the flights between \motionSameFrom{} and \motionSameTo~hours the values are \motionSameFlat, \motionSameMiddle{} and \motionSameHigh. With only the flights between \motionSpeedFrom{} and \motionSpeedTo~m/s (ground speed, measured over \motionSpeedStep~s) they are \motionSpeedFlat, \motionSpeedMiddle{} and \motionSpeedHigh: the difference between terrains is smaller. Ground speed includes the wind, so part of the difference may come from the wind and not from the terrain: the two effects are not separated here.
-\item \textbf{The $\bar K$ of two terrains cannot be compared}, because their unit, m$^2$/s$^{\bar\alpha}$, changes with $\bar\alpha$. $\bar K$ is largest in the highlands, yet that is where pilots get the least far. What can be compared is the typical distance in one hour, the square root of the MSD given by the law: \motionHourFlat~km in the flatlands, \motionHourMiddle{} in the middle lands and \motionHourHigh{} in the highlands.
+\item \textbf{The $\bar K$ of two terrains cannot be compared}, because their unit, m$^2$/s$^{\bar\alpha}$, changes with $\bar\alpha$. $\bar K$ is largest in the highlands, yet that is where pilots get the least far (appendix~\ref{app:estrapolata}). What can be compared is the typical distance in one hour, the square root of the MSD given by the law: \motionHourFlat~km in the flatlands, \motionHourMiddle{} in the middle lands and \motionHourHigh{} in the highlands.
 \end{itemize}
 
 \paragraph{Error bands.}
@@ -684,6 +684,18 @@ It matters mostly for the search, because $\motionEndsInSearch\%$ of the flights
 
 \paragraph{What is assumed.}
 That a phase cut at $d$ seconds would have continued like the others that reached $d$. For the search this is an approximation: before landing the pilot turns this way and that to approach the field, and the rule calls it search even though the pilot is not looking for a thermal. These manoeuvres make the search longer, so the Kaplan-Meier mean duration is probably a little high, and the naive one a little low.
+
+\section{The laws of the MSD extrapolated down to 1 s}
+\label{app:estrapolata}
+The laws $\bar K \tau^{\bar\alpha}$ of section~\ref{sec:moto} are fitted from \motionFitFrom~s on. Figure~\ref{fig:estrapolata} extends them down to $\tau = 1$~s, where they equal $\bar K$ itself: the highlands are on top and the flatlands at the bottom. As $\tau$ grows the order is reversed. The flatlands overtake the middle lands at \motionCrossFlatMiddle~s and the highlands at \motionCrossFlatHigh~s; the middle lands overtake the highlands at \motionCrossMiddleHigh~s.\\
+In the data there are no such crossings. At every $\tau$, from \motionSpeedStep~s on, the MSD is largest in the flatlands and smallest in the highlands: at \motionSpeedStep~s it is \motionMsdFirstFlat, \motionMsdFirstMiddle{} and \motionMsdFirstHigh~m$^2$. The order at 1~s comes only from the extrapolation: the line of the highlands is the least steep and, extended backwards, falls less. A larger $\bar K$ therefore does not point to a terrain where pilots get further.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\textwidth]{fig/motion_law_en.pdf}
+\caption{The laws $\bar K \tau^{\bar\alpha}$ of the three terrains: solid line from \motionFitFrom~s (dotted line) on, dashed where they are extrapolated. In the inset, the zone between 1 and 2~s, with the values of $\bar K$.}
+\label{fig:estrapolata}
+\end{figure}
 
 \begin{thebibliography}{9}
 \bibitem{hernandez2026}

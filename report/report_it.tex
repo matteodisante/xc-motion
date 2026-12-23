@@ -366,7 +366,7 @@ Da \motionFitFrom~s all'ultimo $\tau$ in cui si calcola $\alpha$ (\motionLastFit
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{fig/motion.pdf}
-\caption{MSD, esponente $\alpha(\tau)$ e $K(\tau)$ su ogni terreno. Tratteggiate, da \motionFitFrom~s (linea punteggiata) in poi: la legge $\bar K \tau^{\bar\alpha}$ e le costanti $\bar\alpha$ e $\bar K$. In grigio, $\alpha = 1$ (moto casuale) e $\alpha = 2$ (moto dritto a velocità costante). L'unità di $K$ è diversa per ogni terreno, quindi le altezze delle tre curve a destra non si confrontano. Le fasce sono le bande \motionBandLow--\motionBandHigh\%; dove non si vedono sono più strette della linea.}
+\caption{MSD, esponente $\alpha(\tau)$ e $K(\tau)$ su ogni terreno. Tratteggiate, da \motionFitFrom~s (linea punteggiata) in poi: la legge $\bar K \tau^{\bar\alpha}$ e le costanti $\bar\alpha$ e $\bar K$. In grigio, $\alpha = 1$ (moto casuale) e $\alpha = 2$ (moto dritto a velocità costante). L'unità di $K$ è diversa per ogni terreno, quindi le altezze delle tre curve di $K$ non si confrontano. In basso a destra, l'errore relativo $(\bar K \tau^{\bar\alpha} - \mathrm{MSD})/\mathrm{MSD}$ da \motionFitFrom~s in poi; l'ultimo punto di ogni curva è fuori dal fit. Le fasce sono le bande \motionBandLow--\motionBandHigh\%; dove non si vedono sono più strette della linea.}
 \label{fig:moto}
 \end{figure}
 
@@ -379,10 +379,10 @@ Da \motionFitFrom~s all'ultimo $\tau$ in cui si calcola $\alpha$ (\motionLastFit
 \end{table}
 
 \begin{itemize}
-\item \textbf{La legge descrive bene l'MSD}: nella zona del fit se ne scosta al più del $\motionLawError\%$. $\alpha$ è quasi costante: nella zona del fit sale piano, da \motionAlphaFirstFlat{} a \motionAlphaLastFlat{} nelle flatlands, da \motionAlphaFirstMiddle{} a \motionAlphaLastMiddle{} nelle middle lands e da \motionAlphaFirstHigh{} a \motionAlphaLastHigh{} nelle highlands, e oltre circa \motionFlatFrom~s è quasi piatto. Con un fit solo lì si trova \motionAlphaFlatFlat, \motionAlphaFlatMiddle{} e \motionAlphaFlatHigh: le differenze fra i terreni restano le stesse.
+\item \textbf{La legge descrive bene l'MSD}: nella zona del fit se ne scosta al più del $\motionLawError\%$ (figura~\ref{fig:moto}, in basso a destra). L'errore relativo non è casuale: su ogni terreno è negativo agli estremi della zona e positivo in mezzo, perché $\alpha$ è solo quasi costante. Sale piano, da \motionAlphaFirstFlat{} a \motionAlphaLastFlat{} nelle flatlands, da \motionAlphaFirstMiddle{} a \motionAlphaLastMiddle{} nelle middle lands e da \motionAlphaFirstHigh{} a \motionAlphaLastHigh{} nelle highlands, e oltre circa \motionFlatFrom~s è quasi piatto. Con un fit solo lì si trova \motionAlphaFlatFlat, \motionAlphaFlatMiddle{} e \motionAlphaFlatHigh: le differenze fra i terreni restano le stesse.
 \item \textbf{$\bar\alpha$ scende dalle flatlands alle highlands}: \motionAlphaFlat, \motionAlphaMiddle{} e \motionAlphaHigh. Nelle flatlands il moto è il più vicino a quello dritto a velocità costante, nelle highlands il più lontano.
 \item \textbf{L'ordine fra i terreni resta a parità di durata e di velocità}, ma $\bar\alpha$ cresce con tutte e due. Con i soli voli fra \motionSameFrom{} e \motionSameTo~ore si trova \motionSameFlat, \motionSameMiddle{} e \motionSameHigh. Con i soli voli fra \motionSpeedFrom{} e \motionSpeedTo~m/s (velocità al suolo, misurata su \motionSpeedStep~s) si trova \motionSpeedFlat, \motionSpeedMiddle{} e \motionSpeedHigh: la differenza fra i terreni è più piccola. La velocità al suolo comprende il vento, quindi una parte della differenza può venire dal vento e non dal terreno: qui i due effetti non si separano.
-\item \textbf{I $\bar K$ di due terreni non si confrontano fra loro}, perché la loro unità, m$^2$/s$^{\bar\alpha}$, cambia con $\bar\alpha$. Nelle highlands $\bar K$ è il più grande, eppure è lì che si va meno lontano. Si confronta invece la distanza tipica in un'ora, la radice dell'MSD dato dalla legge: \motionHourFlat~km nelle flatlands, \motionHourMiddle{} nelle middle lands e \motionHourHigh{} nelle highlands.
+\item \textbf{I $\bar K$ di due terreni non si confrontano fra loro}, perché la loro unità, m$^2$/s$^{\bar\alpha}$, cambia con $\bar\alpha$. Nelle highlands $\bar K$ è il più grande, eppure è lì che si va meno lontano (appendice~\ref{app:estrapolata}). Si confronta invece la distanza tipica in un'ora, la radice dell'MSD dato dalla legge: \motionHourFlat~km nelle flatlands, \motionHourMiddle{} nelle middle lands e \motionHourHigh{} nelle highlands.
 \end{itemize}
 
 \paragraph{Bande di errore.}
@@ -683,6 +683,18 @@ Conta soprattutto per la search, perché l'$\motionEndsInSearch\%$ dei voli fini
 
 \paragraph{Che cosa si assume.}
 Che una fase tagliata a $d$ secondi sarebbe continuata come le altre arrivate a $d$. Per la search è un'approssimazione: prima di atterrare il pilota gira di qua e di là per avvicinarsi al campo, e la regola lo chiama search anche se non cerca una termica. Queste manovre allungano la search, quindi la durata media di Kaplan-Meier è probabilmente un po' alta, e quella ingenua un po' bassa.
+
+\section{Le leggi dell'MSD estrapolate fino a 1 s}
+\label{app:estrapolata}
+Le leggi $\bar K \tau^{\bar\alpha}$ della sezione~\ref{sec:moto} sono fittate da \motionFitFrom~s in poi. La figura~\ref{fig:estrapolata} le prolunga fino a $\tau = 1$~s, dove valgono proprio $\bar K$: sopra ci sono le highlands, sotto le flatlands. Al crescere di $\tau$ l'ordine si ribalta. Le flatlands superano le middle lands a \motionCrossFlatMiddle~s e le highlands a \motionCrossFlatHigh~s; le middle lands superano le highlands a \motionCrossMiddleHigh~s.\\
+Nei dati questi incroci non ci sono. A ogni $\tau$, da \motionSpeedStep~s in poi, l'MSD è più grande nelle flatlands e più piccolo nelle highlands: a \motionSpeedStep~s vale \motionMsdFirstFlat, \motionMsdFirstMiddle{} e \motionMsdFirstHigh~m$^2$. L'ordine a 1~s viene solo dall'estrapolazione: la retta delle highlands è la meno ripida e, prolungata all'indietro, scende meno. Un $\bar K$ più grande non indica quindi un terreno su cui ci si allontana di più.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.72\textwidth]{fig/motion_law.pdf}
+\caption{Le leggi $\bar K \tau^{\bar\alpha}$ dei tre terreni: linea continua da \motionFitFrom~s (linea punteggiata) in poi, tratteggiata dove sono estrapolate. Nel riquadro, la zona fra 1 e 2~s, con i valori di $\bar K$.}
+\label{fig:estrapolata}
+\end{figure}
 
 \begin{thebibliography}{9}
 \bibitem{hernandez2026}

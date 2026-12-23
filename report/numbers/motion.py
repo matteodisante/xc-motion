@@ -1,14 +1,16 @@
-"""Numbers of the section Moto e terreno and of its two appendices, written to motion.tex as LaTeX commands. The parameters are the
+"""Numbers of the section Moto e terreno and of its appendices, written to motion.tex as LaTeX commands. The parameters are the
 constants of src/motion/msd.py, the rest comes from the files written by src/motion/.
 
 Run from the repository folder: uv run python -m report.numbers.motion
 """
 import json
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
+from report.numbers.clean import count
 from src.motion import msd
 from src.motion.msd import OUT
 from src.phases.label import PHASES
@@ -50,7 +52,7 @@ def main():
     chained = {t: laws[t]["chained"] for t in TERRAINS}
     error = []  # how far the MSD is from the law in the zone of the fit
     for c in chained.values():
-        error.append(np.abs(np.array(c["k"][0])[fitted(c)] / c["k_bar"][0] - 1).max())
+        error.append(np.abs(np.array(c["error"][0])[fitted(c)]).max())
     plain_top = [max(a for a in laws[t]["plain"]["alpha"][0] if a) for t in TERRAINS]
     ends_in_search = sum(phases[t]["search"]["cut"] for t in TERRAINS) / len(flights)
 
@@ -87,6 +89,7 @@ def main():
             f"AlphaFirst{name}": f"{alpha[0]:.2f}",
             f"AlphaLast{name}": f"{alpha[-1]:.2f}",
             f"AlphaFlat{name}": f"{alpha[lags > FLAT_FROM].mean():.2f}",
+            f"MsdFirst{name}": count(round(c["msd"][0][0])),
             f"Hour{name}": f"{c['hour'][0]:.0f}",
             f"Same{name}": f"{alpha_bar(same_duration[same_duration['terrain'] == terrain]):.2f}",
             f"Speed{name}": f"{alpha_bar(same_speed[same_speed['terrain'] == terrain]):.2f}",
@@ -95,6 +98,12 @@ def main():
         found |= {f"{phase.capitalize()}{name}": f"{p[phase]['mean'][0]:.0f}" for phase in PHASES}
         assert not found.keys() & numbers.keys()
         numbers |= found
+    for one, other in combinations(TERRAINS, 2):  # where the laws of two terrains cross
+        (a, k), (b, h) = ((chained[t]["alpha_bar"][0], chained[t]["k_bar"][0]) for t in [one, other])
+        numbers[f"Cross{short(one)}{short(other)}"] = f"{(h / k) ** (1 / (a - b)):.0f}"
+    flat, middle, high = (np.array(chained[t]["msd"][0]) for t in TERRAINS)
+    n = len(middle)  # the shortest curve
+    assert (flat[:n] > middle).all() and (middle > high[:n]).all() and (flat > high).all()  # said in the appendix: the MSD never cross
     lines = ["% written by report/numbers/motion.py, do not edit"]
     lines += [rf"\newcommand{{\motion{name}}}{{{value}}}" for name, value in numbers.items()]
     Path(__file__).with_suffix(".tex").write_text("\n".join(lines) + "\n")

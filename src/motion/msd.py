@@ -13,7 +13,8 @@ Only the open flights with a terrain are used. Four steps:
   3. alpha(tau) = slope of the line fitted to log MSD against log tau on tau and the SIDE lags before and after it, that is
      within 0.25 decades: 5 lags, 4 next to the ends of the curve. The two ends have no neighbour on one side and get no alpha.
   4. From FIT_FROM to the last lag that has an alpha, a constant is fitted to alpha(tau): alpha_bar. Then K(tau) = MSD / tau^alpha_bar,
-     and a constant is fitted to log K on the same lags. The fit of a constant is the mean.
+     and a constant is fitted to log K on the same lags. The fit of a constant is the mean. The relative error, at every lag,
+     is (K_bar tau^alpha_bar - MSD) / MSD.
 
 Bands: bootstrap over the days. The flights of one day share the weather, so whole days are drawn, with replacement, as many as
 there are; everything from step 2 on is recomputed on the drawn days, DRAWS times. The band goes from the 10% to the 90%
@@ -23,7 +24,7 @@ Output in /Volumes/SSD_DATA/xc-motion/motion/:
   msd_flights.parquet  one row per flight: flight_id, terrain, date, duration_s, and one column per lag (its value in s) with the MSD
                        of the flight in m^2, missing where the flight does not enter the lag
   msd.json             for each terrain, `chained` and `plain`: lags (s), flights (at each lag), and [value, low, high] of msd (m^2),
-                       alpha and k (m^2 / s^alpha_bar) at each lag (alpha is null at the two ends), and of alpha_bar, k_bar and
+                       alpha, k (m^2 / s^alpha_bar) and error at each lag (alpha is null at the two ends), and of alpha_bar, k_bar and
                        hour (km, sqrt(k_bar * 3600^alpha_bar), the typical distance in one hour given by the law)
 
 Run: ../xc-lab/common/memguard.sh 8 uv run python -m src.motion.msd   (under 1 min; --only-curves skips step 1)
@@ -130,6 +131,7 @@ def law(lags, msd):
     k = msd / lags ** alpha_bar
     k_bar = np.exp(np.log(k[fit]).mean())
     return {"msd": msd, "alpha": alpha, "k": k, "alpha_bar": alpha_bar, "k_bar": k_bar,
+            "error": k_bar * lags ** alpha_bar / msd - 1,
             "hour": np.sqrt(k_bar * 3600 ** alpha_bar) / 1000}
 
 

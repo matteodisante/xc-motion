@@ -1,9 +1,11 @@
-"""Figures of the section Moto e terreno and of its two appendices, in Italian and in English (_en):
+"""Figures of the section Moto e terreno and of its appendices, in Italian and in English (_en):
 
-  motion.pdf          MSD, alpha(tau) and K(tau) on each terrain, with the constants fitted above FIT_FROM
+  motion.pdf          MSD, alpha(tau) and K(tau) on each terrain, with the constants fitted above FIT_FROM, and there the
+                      relative error (K_bar tau^alpha_bar - MSD) / MSD
   motion_phases.pdf   survival of the phases, their mean duration, success of the search
   motion_chained.pdf  alpha(tau) from the chained and from the plain MSD
   motion_km.pdf       survival of the searches on one terrain, Kaplan-Meier and naive
+  motion_law.pdf      the laws K_bar tau^alpha_bar extended down to 1 s, enlarged there
 
 Run from the repository folder: uv run python -m report.fig.motion
 """
@@ -35,7 +37,8 @@ def numbers(values):
 
 
 def motion(laws, text):
-    fig, axes = plt.subplots(1, 3, figsize=(8, 2.7), width_ratios=[1, 1.5, 1])
+    fig, axes = plt.subplots(2, 2, figsize=(8, 4.4), layout="constrained")
+    axes = axes.ravel()
     for terrain in TERRAINS:
         c, color = laws[terrain]["chained"], COLORS[terrain]
         lags, fit = np.array(c["lags"]), fitted(c)
@@ -45,6 +48,10 @@ def motion(laws, text):
             ax.plot(lags, value, color=color, marker=MARKERS[terrain], label=terrain)
             ax.fill_between(lags, low, high, color=color, alpha=0.3, linewidth=0)
             ax.plot(lags[fit], scale * law[fit], color="black", linestyle="--", linewidth=1, zorder=3)
+        value, low, high = 100 * numbers(c["error"])
+        above = lags > FIT_FROM
+        axes[3].plot(lags[above], value[above], color=color, marker=MARKERS[terrain])
+        axes[3].fill_between(lags[above], low[above], high[above], color=color, alpha=0.3, linewidth=0)
         axes[1].lines[-2].set_label(rf"{terrain} ($\bar\alpha={a:.2f}$)")
         axes[2].annotate(rf"$\bar K={k:.0f}$", (lags[-1], k), xytext=(6, 0), textcoords="offset points", va="center", fontsize=8)
     axes[0].set_yscale("log")
@@ -58,11 +65,13 @@ def motion(laws, text):
     axes[2].set_ylabel(r"$K(\tau)$ (m²/s$^{\bar\alpha}$)")
     axes[2].margins(y=0.15)
     axes[2].set_ylim(bottom=0)
+    axes[3].axhline(0, color="black", linestyle="--", linewidth=1, zorder=3)
+    axes[3].set_ylabel(r"$(\bar K \tau^{\bar\alpha} - \mathrm{MSD})\,/\,\mathrm{MSD}$ (%)")
     for ax in axes:
         ax.set_xscale("log")
         ax.set_xlabel(r"$\tau$ (s)")
         ax.axvline(FIT_FROM, color="#999999", linestyle=":", linewidth=1)
-    fig.tight_layout()
+    axes[3].set_xlim(0.9 * FIT_FROM, 1.2e4)
     return fig
 
 
@@ -83,7 +92,7 @@ def draw_survival(ax, values, longest, **style):
 
 
 def phases(found, text):
-    fig = plt.figure(figsize=(8, 4.5))
+    fig = plt.figure(figsize=(8, 4))
     grid = fig.add_gridspec(2, 6, height_ratios=[1.15, 1])
     for i, phase in enumerate(PHASES):
         ax = fig.add_subplot(grid[0, 2 * i:2 * i + 2])
@@ -148,11 +157,38 @@ def kaplan_meier(found, text):
     return fig
 
 
+def extended_laws(laws, text):
+    fig, ax = plt.subplots(figsize=(5.8, 3.6), layout="constrained")
+    zoom = ax.inset_axes([0.58, 0.12, 0.38, 0.4])
+    fitted_lags, below = np.array([FIT_FROM, 1e4]), np.array([1, FIT_FROM])
+    for terrain in TERRAINS:
+        a, k = (laws[terrain]["chained"][name][0] for name in ["alpha_bar", "k_bar"])
+        ax.plot(fitted_lags, k * fitted_lags ** a, color=COLORS[terrain], label=rf"{terrain}: ${k:.0f}\,\tau^{{\,{a:.2f}}}$")
+        for axis in [ax, zoom]:
+            axis.plot(below, k * below ** a, "--", color=COLORS[terrain])
+        zoom.annotate(f"{k:.0f}", (1, k), xytext=(6, -7), textcoords="offset points", fontsize=7)
+    for axis in [ax, zoom]:
+        axis.set_xscale("log")
+        axis.set_yscale("log")
+    zoom.set_xlim(1, 2)
+    zoom.set_ylim(55, 750)
+    zoom.set_xticks([1, 1.5, 2], ["1", "1.5", "2"], fontsize=7)
+    zoom.set_yticks([100, 200, 500], ["100", "200", "500"], fontsize=7)
+    zoom.minorticks_off()
+    ax.indicate_inset_zoom(zoom, edgecolor="#666666")
+    ax.axvline(FIT_FROM, color="#999999", linestyle=":", linewidth=1)
+    ax.set_xlim(1, 1e4)
+    ax.set_xlabel(r"$\tau$ (s)")
+    ax.set_ylabel(r"$\bar K\,\tau^{\bar\alpha}$ (m²)")
+    ax.legend(loc="upper left")
+    return fig
+
+
 def main():
     laws, found = load("msd"), load("survival")
     for lang, text in TEXT.items():
         for name, draw, data in [("motion", motion, laws), ("motion_phases", phases, found), ("motion_chained", chained, laws),
-                                 ("motion_km", kaplan_meier, found)]:
+                                 ("motion_km", kaplan_meier, found), ("motion_law", extended_laws, laws)]:
             fig = draw(data, text)
             fig.savefig(HERE / f"{name}{lang}.pdf")
             plt.close(fig)
